@@ -15,8 +15,13 @@
 
         @if ($showComponentGroupStatus)
             @php($groupStatus = $componentGroup->worstComponentStatus())
+            @php($openIncidentCount = $componentGroup->openIncidentCount())
             <span data-slot="status" class="shrink-0 text-sm font-semibold tracking-tight {{ $groupStatus->getTextColorClasses() }}">
                 {{ $groupStatus->getLabel() }}
+                @if ($openIncidentCount > 0)
+                    <span aria-hidden="true">·</span>
+                    {{ trans_choice('cachet::component_group.incident_count', $openIncidentCount) }}
+                @endif
             </span>
         @else
             <span data-slot="status" class="shrink-0 text-sm font-semibold tracking-tight text-zinc-600 dark:text-zinc-300">
