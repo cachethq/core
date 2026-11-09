@@ -936,6 +936,22 @@ it('uses a neutral timeline heading for ongoing incidents in an earlier period',
         ->assertDontSeeText('Vergangene Vorfälle');
 });
 
+it('translates the affected components label of incidents', function () {
+    AppSettings::fake(['locale' => 'de', 'active_incidents_only' => false]);
+
+    $api = Component::factory()->create(['name' => 'API']);
+    $website = Component::factory()->create(['name' => 'Website']);
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating]);
+    $incident->components()->attach([$api->id, $website->id], [
+        'component_status' => ComponentStatusEnum::major_outage,
+    ]);
+
+    $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('Betroffene Komponenten: API und Website')
+        ->assertDontSee('Affected Components');
+});
+
 it('does not error when the from query parameter is malformed', function () {
     AppSettings::fake(['active_incidents_only' => false]);
 
