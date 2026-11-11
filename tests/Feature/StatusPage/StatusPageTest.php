@@ -948,8 +948,28 @@ it('translates the affected components label of incidents', function () {
 
     $this->get(route('cachet.status-page'))
         ->assertOk()
-        ->assertSee('Betroffene Komponenten: API und Website')
+        ->assertSeeText('Betroffene Komponenten: API und Website')
+        ->assertDontSeeText('Affects API')
         ->assertDontSee('Affected Components');
+
+    $this->get(route('cachet.status-page.history'))
+        ->assertOk()
+        ->assertSeeText('Betroffene Komponenten: API und Website');
+});
+
+it('translates the reported label of incidents with updates', function () {
+    AppSettings::fake(['locale' => 'de']);
+
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating]);
+    $incident->updates()->create([
+        'message' => 'We have identified the issue.',
+        'status' => IncidentStatusEnum::identified,
+    ]);
+
+    $this->get(route('cachet.status-page.incident', $incident))
+        ->assertOk()
+        ->assertSee('Gemeldet')
+        ->assertDontSee('Reported');
 });
 
 it('does not error when the from query parameter is malformed', function () {

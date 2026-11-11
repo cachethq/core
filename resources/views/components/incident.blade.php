@@ -86,7 +86,7 @@
                             <span data-slot="timeline-rail" aria-hidden="true" class="pointer-events-none absolute top-[26px] bottom-0 -left-[38px] hidden max-h-24 border-l-2 border-dotted border-custom-600/60 mask-b-from-0% lg:block dark:border-custom-400/60"
                                   style="{{ Illuminate\Support\Arr::toCssStyles(\Filament\Support\get_color_css_variables(($reportStatus ?? IncidentStatusEnum::unknown)->getColor(), shades: [400, 600])) }}"></span>
                             <x-cachet::incident-update-status :status="$reportStatus ?? IncidentStatusEnum::unknown" />
-                            <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{{ $reportStatus?->getLabel() ?? __('Reported') }}</h3>
+                            <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{{ $reportStatus?->getLabel() ?? __('cachet::incident.status.reported') }}</h3>
                             <span class="block text-xs text-zinc-500 dark:text-zinc-400">
                                 <x-cachet::timestamp :timestamp="$incident->timestamp" />
                             </span>
