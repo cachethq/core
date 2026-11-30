@@ -32,7 +32,8 @@
                     </div>
                 </button>
 
-                <div data-slot="content" x-disclosure:panel x-collapse class="border-t border-zinc-900/10 bg-zinc-50/40 dark:border-white/15 dark:bg-white/[0.02]">
+                {{-- Avoid reflowing the component history grids on every frame of a height animation. --}}
+                <div data-slot="content" x-disclosure:panel class="border-t border-zinc-900/10 bg-zinc-50/40 dark:border-white/15 dark:bg-white/[0.02]">
                     <div class="divide-y divide-zinc-900/10 dark:divide-white/15">
                         @foreach ($group['components'] as $componentRow)
                             {{ \Cachet\Facades\CachetView::renderHook(\Cachet\View\RenderHook::STATUS_PAGE_SYSTEM_STATUS_COMPONENT_BEFORE) }}
