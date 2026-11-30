@@ -11,6 +11,9 @@ use Cachet\Concerns\Metable;
 use Cachet\Concerns\Publishable;
 use Cachet\Database\Factories\ScheduleFactory;
 use Cachet\Enums\ScheduleStatusEnum;
+use Cachet\Events\Schedules\ScheduleCreated;
+use Cachet\Events\Schedules\ScheduleDeleted;
+use Cachet\Events\Schedules\ScheduleUpdated;
 use Cachet\QueryBuilders\ScheduleBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -59,6 +62,13 @@ class Schedule extends Model implements Metable
     use HasTags;
     use Publishable;
     use SoftDeletes;
+
+    /** @var array<string, class-string> */
+    protected $dispatchesEvents = [
+        'created' => ScheduleCreated::class,
+        'deleted' => ScheduleDeleted::class,
+        'updated' => ScheduleUpdated::class,
+    ];
 
     /**
      * Notify subscribers when the schedule transitions to complete, or when its window moves.

@@ -6,6 +6,7 @@ use Cachet\Events\Components\ComponentCreated;
 use Cachet\Filament\Resources\Incidents\IncidentResource;
 use Cachet\Models\Component;
 use Cachet\Models\Incident;
+use Cachet\Models\Schedule;
 use Cachet\Models\WebhookSubscription;
 use Illuminate\Support\Facades\Queue;
 use Spatie\WebhookServer\CallWebhookJob;
@@ -48,6 +49,38 @@ it('dispatches subscriptions configured for all events', function () {
     Component::factory()->create();
 
     Queue::assertPushed(CallWebhookJob::class, 1);
+});
+
+it('dispatches schedule lifecycle webhooks to the matching subscriptions', function () {
+    $subscriptions = collect(['schedule_created', 'schedule_updated', 'schedule_deleted'])
+        ->mapWithKeys(fn (string $event) => [
+            $event => WebhookSubscription::factory()->selectedEvents([$event])->create(),
+        ]);
+
+    $schedule = Schedule::factory()->create([
+        'name' => 'Database maintenance',
+        'scheduled_at' => '2027-01-14 09:00:00',
+        'completed_at' => '2027-01-14 11:00:00',
+    ]);
+    $schedule->update(['name' => 'Extended database maintenance', 'completed_at' => '2027-01-14 12:00:00']);
+    $schedule->delete();
+
+    Queue::assertPushed(CallWebhookJob::class, 3);
+
+    foreach ([
+        'schedule_created' => ['Database maintenance', '2027-01-14T11:00:00.000000Z'],
+        'schedule_updated' => ['Extended database maintenance', '2027-01-14T12:00:00.000000Z'],
+        'schedule_deleted' => ['Extended database maintenance', '2027-01-14T12:00:00.000000Z'],
+    ] as $event => [$name, $completedAt]) {
+        Queue::assertPushed(CallWebhookJob::class, function (CallWebhookJob $job) use ($subscriptions, $schedule, $event, $name, $completedAt): bool {
+            return $job->webhookUrl === $subscriptions[$event]->url
+                && $job->payload['event'] === $event
+                && $job->payload['body']['id'] === $schedule->id
+                && $job->payload['body']['name'] === $name
+                && $job->payload['body']['scheduled_at'] === '2027-01-14T09:00:00.000000Z'
+                && $job->payload['body']['completed_at'] === $completedAt;
+        });
+    }
 });
 
 it('does not dispatch when no subscriptions match the event', function () {
