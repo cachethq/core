@@ -4,6 +4,7 @@ namespace Cachet\Database\Seeders;
 
 use Cachet\Enums\ComponentGroupVisibilityEnum;
 use Cachet\Enums\ComponentStatusEnum;
+use Cachet\Enums\ComponentStatusSourceEnum;
 use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Enums\IncidentTemplateEngineEnum;
 use Cachet\Enums\MetricTypeEnum;
@@ -21,11 +22,14 @@ use Cachet\Settings\CustomizationSettings;
 use Cachet\Settings\ThemeSettings;
 use Illuminate\Database\Seeder;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
+    private const UPTIME_HISTORY_DAYS = 90;
+
     /**
      * Run the database seeds.
      */
@@ -38,6 +42,7 @@ class DatabaseSeeder extends Seeder
         DB::table('components')->truncate();
         DB::table('component_checks')->truncate();
         DB::table('component_groups')->truncate();
+        DB::table('schedule_components')->truncate();
         DB::table('schedules')->truncate();
         DB::table('meta')->truncate();
         DB::table('metrics')->truncate();
@@ -105,6 +110,10 @@ EOF
             'visible' => ResourceVisibilityEnum::guest,
         ]);
 
+        // Uptime starts at component creation and uses the baseline between incidents and maintenance.
+        $today = now()->startOfDay();
+        $componentCreatedAt = $today->clone()->subDays(self::UPTIME_HISTORY_DAYS);
+
         /** @phpstan-ignore-next-line argument.type Larastan bug */
         [$website, $documentation, $blog] = $componentGroup->components()->createMany([
             [
@@ -113,6 +122,7 @@ EOF
                 'link' => 'https://cachethq.io',
                 'status' => ComponentStatusEnum::operational,
                 'checked' => true,
+                'created_at' => $componentCreatedAt,
             ],
             [
                 'name' => 'Cachet Documentation',
@@ -120,6 +130,7 @@ EOF
                 'link' => 'https://cachethq.io/docs',
                 'status' => ComponentStatusEnum::operational,
                 'checked' => true,
+                'created_at' => $componentCreatedAt,
             ],
             [
                 'name' => 'Cachet Blog',
@@ -127,16 +138,22 @@ EOF
                 'link' => 'https://blog.cachethq.io',
                 'status' => ComponentStatusEnum::operational,
                 'checked' => true,
+                'created_at' => $componentCreatedAt,
             ],
         ]);
 
-        Component::create([
+        $cheatsheet = Component::create([
             'name' => 'Laravel Artisan Cheatsheet',
             'description' => 'The Laravel Artisan Cheatsheet.',
             'link' => 'https://artisan.page',
             'status' => ComponentStatusEnum::operational,
             'checked' => true,
+            'created_at' => $componentCreatedAt,
         ]);
+
+        foreach ([$website, $documentation, $blog, $cheatsheet] as $component) {
+            $this->seedDowntime($component, $today);
+        }
 
         $documentationMaintenance->components()->attach($documentation, [
             'component_status' => ComponentStatusEnum::performance_issues,
@@ -232,6 +249,22 @@ EOF
 
         $incident->updates()->save($update);
 
+        $incident = Incident::create([
+            'name' => 'Documentation Search Unavailable',
+            'message' => 'We are investigating an issue preventing searches in the documentation from returning results.',
+            'status' => IncidentStatusEnum::investigating,
+            'visible' => ResourceVisibilityEnum::guest,
+            'guid' => Str::uuid(),
+            'user_id' => $user->id,
+            'created_at' => $timestamp = now()->subMinutes(2),
+            'updated_at' => $timestamp,
+            'occurred_at' => $timestamp,
+        ]);
+
+        $incident->components()->attach($documentation, [
+            'component_status' => ComponentStatusEnum::partial_outage,
+        ]);
+
         IncidentTemplate::create([
             'name' => 'Third-Party Service Outage',
             'slug' => 'third-party-service-outage',
@@ -253,6 +286,7 @@ ABOUT;
         $appSettings->show_support = true;
         $appSettings->timezone = 'UTC';
         $appSettings->show_timezone = false;
+        $appSettings->display_system_status = true;
         $appSettings->only_disrupted_days = false;
         $appSettings->incident_days = 7;
         $appSettings->refresh_rate = null;
@@ -280,5 +314,34 @@ HTML;
         $themeSettings->accent_content = 'zinc';
         $themeSettings->accent_pairing = true;
         $themeSettings->save();
+    }
+
+    /**
+     * Spread recovered outages across the chart without touching the recent demo events.
+     */
+    private function seedDowntime(Component $component, Carbon $today): void
+    {
+        foreach ([[7, 29], [30, 59], [60, 85]] as [$minDaysAgo, $maxDaysAgo]) {
+            $start = $today->clone()->subDays(random_int($minDaysAgo, $maxDaysAgo))->addMinutes(random_int(0, 21 * 60));
+            $end = $start->clone()->addMinutes(random_int(20, 120));
+            $outage = random_int(0, 1) === 0 ? ComponentStatusEnum::partial_outage : ComponentStatusEnum::major_outage;
+
+            $component->statusChanges()->createMany([
+                [
+                    'old_status' => ComponentStatusEnum::operational,
+                    'new_status' => $outage,
+                    'source' => ComponentStatusSourceEnum::System,
+                    'created_at' => $start,
+                    'updated_at' => $start,
+                ],
+                [
+                    'old_status' => $outage,
+                    'new_status' => ComponentStatusEnum::operational,
+                    'source' => ComponentStatusSourceEnum::System,
+                    'created_at' => $end,
+                    'updated_at' => $end,
+                ],
+            ]);
+        }
     }
 }

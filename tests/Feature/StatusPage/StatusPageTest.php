@@ -1,18 +1,24 @@
 <?php
 
+use Cachet\Database\Seeders\DatabaseSeeder;
+use Cachet\Enums\ComponentGroupVisibilityEnum;
 use Cachet\Enums\ComponentStatusEnum;
+use Cachet\Enums\ComponentStatusSourceEnum;
 use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Enums\ResourceVisibilityEnum;
 use Cachet\Facades\CachetView;
 use Cachet\Models\Component;
 use Cachet\Models\ComponentGroup;
+use Cachet\Models\ComponentStatusChange;
 use Cachet\Models\Incident;
 use Cachet\Models\Metric;
 use Cachet\Models\Schedule;
 use Cachet\Settings\AppSettings;
 use Cachet\View\RenderHook;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Workbench\App\User;
 
 it('renders the status page', function () {
     $this->get(route('cachet.status-page'))
@@ -177,6 +183,300 @@ it('renders status summary and incident timeline hooks', function () {
             'timeline-after-hook',
         ], escape: false);
 });
+
+it('renders duration-based uptime for the rolling 90-day system status', function () {
+    Carbon::setTestNow('2026-09-30 12:00:00');
+
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->save();
+
+    $group = ComponentGroup::factory()->create(['name' => 'APIs']);
+    $component = Component::factory()->create([
+        'name' => 'Responses',
+        'description' => 'Response **API** status.',
+        'link' => 'https://status.example.com/responses',
+        'component_group_id' => $group->id,
+        'status' => ComponentStatusEnum::operational,
+        'created_at' => now()->subYear(),
+    ]);
+    ComponentStatusChange::unguarded(fn () => $component->statusChanges()->create([
+        'old_status' => ComponentStatusEnum::operational,
+        'new_status' => ComponentStatusEnum::major_outage,
+        'source' => ComponentStatusSourceEnum::Manual,
+        'created_at' => now()->subDays(10),
+        'updated_at' => now()->subDays(10),
+    ]));
+    ComponentStatusChange::unguarded(fn () => $component->statusChanges()->create([
+        'old_status' => ComponentStatusEnum::major_outage,
+        'new_status' => ComponentStatusEnum::operational,
+        'source' => ComponentStatusSourceEnum::Manual,
+        'created_at' => now()->subDays(10)->addMinutes(10),
+        'updated_at' => now()->subDays(10)->addMinutes(10),
+    ]));
+
+    $page = $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('data-component="system-status"', escape: false)
+        ->assertSee('APIs')
+        ->assertSee('Responses')
+        ->assertSee('href="https://status.example.com/responses"', escape: false)
+        ->assertSee('Response <strong>API</strong> status.', escape: false)
+        ->assertSee('data-slot="status-icon"', escape: false)
+        ->assertSee('aria-label="Operational"', escape: false)
+        ->assertSee('99.99% uptime')
+        ->assertSee('Jul 3')
+        ->assertSee('Sep 30, 2026')
+        ->assertSee('Status changed to Major outage.')
+        ->assertSee('No incidents or maintenance reported.')
+        ->getContent();
+
+    expect(substr_count($page, 'grid-template-columns: repeat(90'))->toBe(2)
+        ->and($page)->toContain('Sep 20, 2026: Major outage');
+});
+
+it('shows a full 90 days of uptime with recovered outages after a demo reset', function () {
+    $this->travelTo(Carbon::parse('2026-11-30 12:00:00'));
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $page = $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('data-component="system-status"', escape: false)
+        ->assertDontSee('No data')
+        ->assertDontSee('100.00% uptime')
+        ->getContent();
+
+    expect(substr_count($page, 'aria-label="Sep 2, 2026: Operational"'))->toBe(5) // Four components and their group summary.
+        ->and(substr_count($page, 'Status changed to Operational.'))->toBeGreaterThanOrEqual(12)
+        ->and(substr_count($page, 'aria-label="Nov 30, 2026: Operational"'))->toBe(3); // Only the existing documentation incident affects today.
+});
+
+it('includes incident and maintenance events with their standard icons', function () {
+    Carbon::setTestNow('2026-09-30 12:00:00');
+
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->save();
+
+    $component = Component::factory()->create([
+        'name' => 'API',
+        'status' => ComponentStatusEnum::operational,
+        'created_at' => now()->subYear(),
+    ]);
+    $incident = Incident::factory()->create([
+        'name' => 'API unavailable',
+        'status' => IncidentStatusEnum::fixed,
+        'occurred_at' => now()->subDays(10),
+        'created_at' => now()->subDays(10),
+        'updated_at' => now()->subDays(10)->addMinutes(10),
+    ]);
+    $incident->components()->attach($component, [
+        'component_status' => ComponentStatusEnum::major_outage,
+    ]);
+    $schedule = Schedule::factory()->published()->create([
+        'name' => 'Database Server Upgrade',
+        'scheduled_at' => now()->subDays(10)->addMinutes(2),
+        'completed_at' => now()->subDays(10)->addMinutes(8),
+    ]);
+    $schedule->components()->attach($component, [
+        'component_status' => ComponentStatusEnum::under_maintenance,
+    ]);
+
+    $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('99.99% uptime')
+        ->assertSee('Sep 20, 2026: Major outage')
+        ->assertSee('API unavailable')
+        ->assertSee('Database Server Upgrade')
+        ->assertSee('data-event-icon="cachet-incident"', escape: false)
+        ->assertSee('data-event-icon="cachet-maintenance"', escape: false);
+});
+
+it('renders pre-creation days as no data', function () {
+    Carbon::setTestNow('2026-09-30 12:00:00');
+
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->save();
+
+    Component::factory()->create([
+        'name' => 'New API',
+        'status' => ComponentStatusEnum::operational,
+        'created_at' => now()->subDay(),
+    ]);
+
+    $page = $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('New API')
+        ->assertSee('100.00% uptime')
+        ->getContent();
+
+    expect($page)->toContain('Jul 3, 2026: No data');
+});
+
+it('renders hooks around system status groups and components', function () {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->save();
+
+    $group = ComponentGroup::factory()->create();
+    Component::factory()->create(['component_group_id' => $group->id]);
+
+    CachetView::registerRenderHook(RenderHook::STATUS_PAGE_SYSTEM_STATUS_BEFORE, fn () => '<span>system-before</span>');
+    CachetView::registerRenderHook(RenderHook::STATUS_PAGE_SYSTEM_STATUS_GROUP_BEFORE, fn () => '<span>group-before</span>');
+    CachetView::registerRenderHook(RenderHook::STATUS_PAGE_SYSTEM_STATUS_COMPONENT_AFTER, fn () => '<span>component-after</span>');
+    CachetView::registerRenderHook(RenderHook::STATUS_PAGE_SYSTEM_STATUS_AFTER, fn () => '<span>system-after</span>');
+
+    $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSeeInOrder([
+            'system-before',
+            'data-component="system-status"',
+            'group-before',
+            'data-component="system-status-group"',
+            'data-component="system-status-component"',
+            'component-after',
+            'system-after',
+        ], escape: false);
+});
+
+it('opens system status groups by default according to their collapsed setting', function () {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->save();
+
+    $expanded = ComponentGroup::factory()->create(['collapsed' => ComponentGroupVisibilityEnum::expanded]);
+    $collapsed = ComponentGroup::factory()->create(['collapsed' => ComponentGroupVisibilityEnum::collapsed]);
+    $collapsedWithIncident = ComponentGroup::factory()->create(['collapsed' => ComponentGroupVisibilityEnum::collapsed]);
+    Component::factory()->create(['component_group_id' => $expanded->id]);
+    Component::factory()->create(['component_group_id' => $collapsed->id]);
+    Incident::factory()->create()->components()->attach(
+        Component::factory()->create(['component_group_id' => $collapsedWithIncident->id]),
+        ['component_status' => ComponentStatusEnum::major_outage],
+    );
+
+    $page = $this->get(route('cachet.status-page'))->assertOk()->getContent();
+
+    expect($page)
+        ->toMatch(systemStatusGroupPattern($expanded, open: true))
+        ->toMatch(systemStatusGroupPattern($collapsed, open: false))
+        ->toMatch(systemStatusGroupPattern($collapsedWithIncident, open: false));
+});
+
+it('opens a collapsed unless incident system status group only for an unresolved incident on a displayed component', function (Closure $setup, bool $open) {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->save();
+
+    $group = ComponentGroup::factory()->create(['collapsed' => ComponentGroupVisibilityEnum::collapsed_unless_incident]);
+    Component::factory()->create(['component_group_id' => $group->id]);
+    $setup($group);
+
+    $page = $this->get(route('cachet.status-page'))->assertOk()->getContent();
+
+    expect($page)->toMatch(systemStatusGroupPattern($group, $open));
+})->with([
+    'no incident' => [fn (ComponentGroup $group) => null, false],
+    'unresolved incident' => [fn (ComponentGroup $group) => Incident::factory()->create()->components()->attach(
+        $group->components()->first(),
+        ['component_status' => ComponentStatusEnum::major_outage],
+    ), true],
+    'resolved incident' => [fn (ComponentGroup $group) => Incident::factory()->create(['status' => IncidentStatusEnum::fixed])->components()->attach(
+        $group->components()->first(),
+        ['component_status' => ComponentStatusEnum::major_outage],
+    ), false],
+    'unresolved incident on a disabled component' => [fn (ComponentGroup $group) => Incident::factory()->create()->components()->attach(
+        Component::factory()->disabled()->create(['component_group_id' => $group->id]),
+        ['component_status' => ComponentStatusEnum::major_outage],
+    ), false],
+    'unpublished incident' => [fn (ComponentGroup $group) => Incident::factory()->scheduled()->create()->components()->attach(
+        $group->components()->first(),
+        ['component_status' => ComponentStatusEnum::major_outage],
+    ), false],
+]);
+
+it('opens a collapsed unless incident system status group for an authenticated-only incident only when signed in', function (bool $authenticated) {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->save();
+
+    $group = ComponentGroup::factory()->create(['collapsed' => ComponentGroupVisibilityEnum::collapsed_unless_incident]);
+    Incident::factory()->create(['visible' => ResourceVisibilityEnum::authenticated])->components()->attach(
+        Component::factory()->create(['component_group_id' => $group->id]),
+        ['component_status' => ComponentStatusEnum::major_outage],
+    );
+
+    if ($authenticated) {
+        $this->actingAs(User::factory()->create());
+    }
+
+    $page = $this->get(route('cachet.status-page'))->assertOk()->getContent();
+
+    expect($page)->toMatch(systemStatusGroupPattern($group, open: $authenticated));
+})->with([
+    'guest' => [false],
+    'signed in' => [true],
+]);
+
+it('shows the worst component status of a system status group', function (bool $showGroupStatus) {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->show_component_group_status = $showGroupStatus;
+    $settings->save();
+
+    $group = ComponentGroup::factory()->create(['name' => 'Core services']);
+    Component::factory()->create(['component_group_id' => $group->id, 'status' => ComponentStatusEnum::major_outage]);
+    Component::factory()->create(['component_group_id' => $group->id]);
+
+    $page = $this->get(route('cachet.status-page'))->assertOk()->getContent();
+    $header = str($page)->after('data-component-group-id="'.$group->id.'"')->before('Core services')->toString();
+
+    expect($header)->not->toContain('text-emerald-500');
+    if ($showGroupStatus) {
+        expect($header)->toContain('aria-label="Major outage"');
+    } else {
+        expect($header)->not->toContain('data-slot="status-icon"');
+    }
+})->with([
+    'group status shown' => [true],
+    'group status hidden' => [false],
+]);
+
+it('summarizes the statuses shown in the system status group', function (ComponentStatusEnum $status, Closure $setup) {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->show_component_group_status = true;
+    $settings->save();
+
+    $group = ComponentGroup::factory()->create(['collapsed' => ComponentGroupVisibilityEnum::collapsed]);
+    $component = Component::factory()->create(['component_group_id' => $group->id, 'status' => $status]);
+    $setup($component);
+
+    $page = str($this->get(route('cachet.status-page'))->assertOk()->getContent());
+    $header = $page->after('data-component-group-id="'.$group->id.'"')->before('</button>');
+    $row = $page->after('data-component-id="'.$component->id.'"')->before('</div>');
+    $icon = 'data-slot="status-icon" aria-label="'.$status->getLabel().'"';
+
+    expect($row->toString())->toContain($icon)
+        ->and($header->toString())->toContain($icon);
+})->with([
+    'disabled component in major outage' => [ComponentStatusEnum::operational, fn (Component $component) => Component::factory()->disabled()->create([
+        'component_group_id' => $component->component_group_id,
+        'status' => ComponentStatusEnum::major_outage,
+    ])],
+    'major outage during maintenance' => [ComponentStatusEnum::major_outage, fn (Component $component) => Schedule::factory()->published()->inProgress()->create()->components()->attach(
+        $component,
+        ['component_status' => ComponentStatusEnum::under_maintenance],
+    )],
+]);
+
+function systemStatusGroupPattern(ComponentGroup $group, bool $open): string
+{
+    $tag = '<div data-component="system-status-group" data-component-group-id="'.$group->id.'" x-data x-disclosure';
+
+    return '/'.preg_quote($tag, '/').($open ? '\s+default-open\s*>' : '\s*>').'/';
+}
 
 it('renders stable theme attributes on the status page', function () {
     $settings = app(AppSettings::class);

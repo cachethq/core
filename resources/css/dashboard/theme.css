@@ -160,7 +160,6 @@
     border: 1px solid var(--cachet-border);
     border-radius: 1rem;
     background: var(--cachet-surface);
-    backdrop-filter: blur(12px);
 }
 
 .fi-section:not(.fi-section-not-contained),
@@ -224,6 +223,10 @@ a.fi-wi-stats-overview-stat:hover {
     background: rgb(4 193 71 / 4%);
 }
 
+.fi-ta-selection-cell .fi-checkbox-input {
+    display: block;
+}
+
 /* Controls and overlays */
 .fi-input-wrp {
     border: 1px solid var(--cachet-border);
@@ -233,6 +236,10 @@ a.fi-wi-stats-overview-stat:hover {
 
 .dark .fi-input-wrp {
     background: rgb(255 255 255 / 5%);
+}
+
+.fi-fo-key-value-table td.fi-has-action {
+    @apply px-3;
 }
 
 .fi-btn {

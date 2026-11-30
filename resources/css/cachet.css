@@ -84,12 +84,16 @@
     backdrop-filter: blur(12px);
   }
 
-  .status-overview {
-    overflow: hidden;
+  .status-overview,
+  .status-card {
     border: 1px solid rgb(24 24 27 / 12%);
     border-radius: 0.75rem;
     background: rgb(255 255 255 / 92%);
-    box-shadow: 0 12px 28px -24px rgb(24 39 30 / 36%);
+    box-shadow: 0 12px 28px -24px rgb(24 24 27 / 28%);
+  }
+
+  .status-overview {
+    overflow: hidden;
   }
 
   .status-overview__masthead {
@@ -150,12 +154,17 @@
   }
 
   @media (prefers-color-scheme: dark) {
+    .fi-input[type='date'] {
+      color-scheme: dark;
+    }
+
     .status-header {
       border-color: rgb(255 255 255 / 14%);
       background: rgb(24 24 27 / 66%);
     }
 
-    .status-overview {
+    .status-overview,
+    .status-card {
       border-color: rgb(255 255 255 / 14%);
       background: rgb(24 24 27 / 76%);
       box-shadow: 0 12px 28px -24px rgb(0 0 0 / 60%);
