@@ -18,11 +18,10 @@
                     <div class="flex items-center justify-between gap-4">
                         <span class="flex min-w-0 items-center gap-2">
                             @if ($showComponentGroupStatus)
-                                @php($groupStatus = $group['model']->worstComponentStatus())
                                 <span x-show="! $disclosure.isOpen" class="flex shrink-0">
-                                    @svg($groupStatus->getIcon(), 'size-4 shrink-0 '.$groupStatus->getTextColorClasses(), [
+                                    @svg($group['status']->getIcon(), 'size-4 shrink-0 '.$group['status']->getTextColorClasses(), [
                                         'data-slot' => 'status-icon',
-                                        'aria-label' => $groupStatus->getLabel(),
+                                        'aria-label' => $group['status']->getLabel(),
                                     ])
                                 </span>
                             @endif

@@ -26,7 +26,7 @@ use Illuminate\View\View;
  * @phpstan-type DayEvent array{label: string, status: ComponentStatusEnum, icon: string}
  * @phpstan-type DayEvents Collection<string, list<DayEvent>>
  * @phpstan-type ComponentRow array{model: Component, status: ComponentStatusEnum, days: ComponentDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
- * @phpstan-type GroupRow array{model: ComponentGroup, expanded: bool, components: Collection<int, covariant ComponentRow>, days: StatusDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
+ * @phpstan-type GroupRow array{model: ComponentGroup, expanded: bool, components: Collection<int, covariant ComponentRow>, status: ComponentStatusEnum, days: StatusDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
  */
 class SystemStatus extends ViewComponent
 {
@@ -82,6 +82,7 @@ class SystemStatus extends ViewComponent
                     'model' => $group,
                     'expanded' => $this->isExpanded($group, $components, $componentsWithActiveIncidents),
                     'components' => $components,
+                    'status' => $this->worstStatus($components->pluck('status')) ?? ComponentStatusEnum::unknown,
                     'days' => $this->aggregateDays($components),
                     'events' => $this->aggregateEvents($components),
                     ...$this->aggregateUptime($components),
