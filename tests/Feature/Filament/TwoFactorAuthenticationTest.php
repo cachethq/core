@@ -60,6 +60,34 @@ it('mounts the set up wizard with the restyled first step', function () {
     expect($image->getImageHeight())->toBe('10rem');
 });
 
+it('requires the current password to advance app authentication setup', function () {
+    $page = livewire(EditProfile::class)
+        ->mountAction(TestAction::make('setUpAppAuthentication')->schemaComponent(schema: 'content'));
+
+    $instance = $page->instance();
+    $action = $instance->getMountedAction();
+    $schemaName = $instance->getMountedActionSchemaName();
+    $wizard = $instance->getSchema($schemaName)->getComponents()[0];
+    $provider = Filament::getCurrentPanel()->getMultiFactorAuthenticationProviders()['app'];
+    $secret = decrypt($action->getArguments()['encrypted'])['secret'];
+
+    $page->fillForm([
+        'code' => $provider->getCurrentCode(Filament::auth()->user(), $secret),
+        'password' => 'wrong-password',
+    ], $schemaName)
+        ->call('callSchemaComponentMethod', $wizard->getKey(), 'nextStep', [0])
+        ->assertHasFormErrors(['password' => 'current_password'], $schemaName)
+        ->assertNotDispatched('next-wizard-step');
+
+    $page->fillForm([
+        'code' => $provider->getCurrentCode(Filament::auth()->user(), $secret),
+        'password' => 'password',
+    ], $schemaName)
+        ->call('callSchemaComponentMethod', $wizard->getKey(), 'nextStep', [0])
+        ->assertHasNoFormErrors(['password', 'code'], $schemaName)
+        ->assertDispatched('next-wizard-step', key: $wizard->getKey());
+});
+
 it('labels authenticator app entries with the status page name', function () {
     $provider = Filament::getCurrentPanel()->getMultiFactorAuthenticationProviders()['app'];
 
