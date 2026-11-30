@@ -85,7 +85,7 @@ it('requires the current password to advance app authentication setup', function
     ], $schemaName)
         ->call('callSchemaComponentMethod', $wizard->getKey(), 'nextStep', [0])
         ->assertHasNoFormErrors(['password', 'code'], $schemaName)
-        ->assertDispatched('next-wizard-step', step: $wizard->getChildComponents()[1]->getKey());
+        ->assertDispatched('next-wizard-step', key: $wizard->getKey());
 });
 
 it('labels authenticator app entries with the status page name', function () {
