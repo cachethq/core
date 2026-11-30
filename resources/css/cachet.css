@@ -100,6 +100,11 @@
     border-bottom: 1px solid rgb(24 24 27 / 10%);
     background: rgb(255 255 255 / 70%);
     backdrop-filter: blur(12px);
+
+    @variant dark {
+      border-color: rgb(255 255 255 / 14%);
+      background: rgb(24 24 27 / 66%);
+    }
   }
 
   .status-overview {
@@ -108,6 +113,12 @@
     border-radius: 0.75rem;
     background: rgb(255 255 255 / 92%);
     box-shadow: 0 12px 28px -24px rgb(24 24 27 / 28%);
+
+    @variant dark {
+      border-color: rgb(255 255 255 / 14%);
+      background: rgb(24 24 27 / 76%);
+      box-shadow: 0 12px 28px -24px rgb(0 0 0 / 60%);
+    }
   }
 
   .status-overview__masthead {
@@ -118,6 +129,10 @@
     gap: 1rem;
     padding: 0.875rem 1.25rem;
     border-bottom: 1px solid rgb(24 24 27 / 10%);
+
+    @variant dark {
+      border-color: rgb(255 255 255 / 14%);
+    }
   }
 
   .status-overview__title {
@@ -134,6 +149,15 @@
       color-mix(in srgb, var(--color-100) 76%, white),
       color-mix(in srgb, var(--color-200) 62%, white)
     );
+
+    @variant dark {
+      border-color: rgb(255 255 255 / 14%);
+      background: linear-gradient(
+        115deg,
+        color-mix(in srgb, var(--color-400) 20%, rgb(24 24 27)),
+        color-mix(in srgb, var(--color-400) 34%, rgb(24 24 27))
+      );
+    }
   }
 
   .status-summary__icon {
@@ -170,30 +194,6 @@
   @media (prefers-color-scheme: dark) {
     .fi-input[type='date'] {
       color-scheme: dark;
-    }
-
-    .status-header {
-      border-color: rgb(255 255 255 / 14%);
-      background: rgb(24 24 27 / 66%);
-    }
-
-    .status-overview {
-      border-color: rgb(255 255 255 / 14%);
-      background: rgb(24 24 27 / 76%);
-      box-shadow: 0 12px 28px -24px rgb(0 0 0 / 60%);
-    }
-
-    .status-overview__masthead,
-    .status-summary {
-      border-color: rgb(255 255 255 / 14%);
-    }
-
-    .status-summary {
-      background: linear-gradient(
-        115deg,
-        color-mix(in srgb, var(--color-400) 20%, rgb(24 24 27)),
-        color-mix(in srgb, var(--color-400) 34%, rgb(24 24 27))
-      );
     }
   }
 }

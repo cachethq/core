@@ -1,47 +1,20 @@
 @if (! $themeMode->isForced())
-    <div
-        x-data
+    <button
+        type="button"
+        x-data="{ labels: @js([
+            'auto' => __('cachet::cachet.theme.label', ['mode' => __('cachet::cachet.theme.auto')]),
+            'light' => __('cachet::cachet.theme.label', ['mode' => __('cachet::cachet.theme.light')]),
+            'dark' => __('cachet::cachet.theme.label', ['mode' => __('cachet::cachet.theme.dark')]),
+        ]) }"
         x-cloak
         data-theme-toggle
-        role="radiogroup"
-        aria-label="{{ __('cachet::cachet.theme.label') }}"
-        class="flex items-center gap-0.5 rounded-full p-0.5 ring-1 ring-inset ring-zinc-900/10 dark:ring-white/15"
+        :aria-label="labels[$store.theme.mode]"
+        :title="labels[$store.theme.mode]"
+        @click="$store.theme.select({ auto: 'light', light: 'dark', dark: 'auto' }[$store.theme.mode])"
+        class="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-accent-content transition hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
     >
-        <button
-            type="button"
-            role="radio"
-            :aria-checked="$store.theme.mode === 'light'"
-            @click="$store.theme.select('light')"
-            :class="$store.theme.mode === 'light' ? 'bg-zinc-900/10 text-zinc-900 dark:bg-white/15 dark:text-white' : 'text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-300'"
-            class="rounded-full p-1 transition"
-            title="{{ __('cachet::cachet.theme.light') }}"
-        >
-            <x-heroicon-m-sun class="size-4" />
-            <span class="sr-only">{{ __('cachet::cachet.theme.light') }}</span>
-        </button>
-        <button
-            type="button"
-            role="radio"
-            :aria-checked="$store.theme.mode === 'auto'"
-            @click="$store.theme.select('auto')"
-            :class="$store.theme.mode === 'auto' ? 'bg-zinc-900/10 text-zinc-900 dark:bg-white/15 dark:text-white' : 'text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-300'"
-            class="rounded-full p-1 transition"
-            title="{{ __('cachet::cachet.theme.auto') }}"
-        >
-            <x-heroicon-m-computer-desktop class="size-4" />
-            <span class="sr-only">{{ __('cachet::cachet.theme.auto') }}</span>
-        </button>
-        <button
-            type="button"
-            role="radio"
-            :aria-checked="$store.theme.mode === 'dark'"
-            @click="$store.theme.select('dark')"
-            :class="$store.theme.mode === 'dark' ? 'bg-zinc-900/10 text-zinc-900 dark:bg-white/15 dark:text-white' : 'text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-300'"
-            class="rounded-full p-1 transition"
-            title="{{ __('cachet::cachet.theme.dark') }}"
-        >
-            <x-heroicon-m-moon class="size-4" />
-            <span class="sr-only">{{ __('cachet::cachet.theme.dark') }}</span>
-        </button>
-    </div>
+        <x-heroicon-m-sun x-show="$store.theme.mode === 'light'" class="size-5" aria-hidden="true" />
+        <x-heroicon-m-moon x-show="$store.theme.mode === 'dark'" class="size-5" aria-hidden="true" />
+        <x-heroicon-m-computer-desktop x-show="$store.theme.mode === 'auto'" class="size-5" aria-hidden="true" />
+    </button>
 @endif
