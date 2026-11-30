@@ -1,5 +1,6 @@
 <?php
 
+use Cachet\Database\Seeders\DatabaseSeeder;
 use Cachet\Enums\ComponentGroupVisibilityEnum;
 use Cachet\Enums\ComponentStatusEnum;
 use Cachet\Enums\ComponentStatusSourceEnum;
@@ -232,6 +233,23 @@ it('renders duration-based uptime for the rolling 90-day system status', functio
 
     expect(substr_count($page, 'grid-template-columns: repeat(90'))->toBe(2)
         ->and($page)->toContain('Sep 20, 2026: Major outage');
+});
+
+it('shows a full 90 days of uptime with recovered outages after a demo reset', function () {
+    $this->travelTo(Carbon::parse('2026-11-30 12:00:00'));
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $page = $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('data-component="system-status"', escape: false)
+        ->assertDontSee('No data')
+        ->assertDontSee('100.00% uptime')
+        ->getContent();
+
+    expect(substr_count($page, 'aria-label="Sep 2, 2026: Operational"'))->toBe(5) // Four components and their group summary.
+        ->and(substr_count($page, 'Status changed to Operational.'))->toBeGreaterThanOrEqual(12)
+        ->and(substr_count($page, 'aria-label="Nov 30, 2026: Operational"'))->toBe(3); // Only the existing documentation incident affects today.
 });
 
 it('includes incident and maintenance events with their standard icons', function () {
