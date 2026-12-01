@@ -6,6 +6,7 @@ use Cachet\Enums\ComponentStatusEnum;
 use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Enums\ResourceVisibilityEnum;
 use Cachet\Filament\Components\ComponentOptions;
+use Cachet\Filament\Resources\Incidents\IncidentResource;
 use Cachet\Filament\Resources\Incidents\Pages\CreateIncident;
 use Cachet\Filament\Resources\Incidents\Pages\EditIncident;
 use Cachet\Filament\Resources\Incidents\Pages\ListIncidents;
@@ -27,6 +28,49 @@ beforeEach(function () {
     Filament::setCurrentPanel(Filament::getPanel('cachet'));
 
     actingAs(User::factory()->create(['is_admin' => true]));
+});
+
+it('counts every open incident in the navigation badge', function () {
+    Incident::factory()->create(['status' => IncidentStatusEnum::investigating, 'visible' => ResourceVisibilityEnum::authenticated]);
+    Incident::factory()->create(['status' => IncidentStatusEnum::identified, 'visible' => ResourceVisibilityEnum::hidden]);
+    Incident::factory()->create(['status' => IncidentStatusEnum::fixed, 'visible' => ResourceVisibilityEnum::guest]);
+
+    expect(IncidentResource::getNavigationBadge())->toBe('2')
+        ->and(IncidentResource::getNavigationBadgeColor())->toBe('danger');
+});
+
+it('can create, reload, edit and clear a private note on a public incident', function () {
+    livewire(CreateIncident::class)
+        ->fillForm([
+            'name' => 'Public outage',
+            'status' => IncidentStatusEnum::investigating,
+            'message' => 'We are investigating.',
+            'visible' => ResourceVisibilityEnum::guest,
+            'private_note' => 'Internal ticket SEC-482',
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $incident = Incident::where('name', 'Public outage')->sole();
+
+    expect($incident->private_note)->toBe('Internal ticket SEC-482')
+        ->and($incident->visible)->toBe(ResourceVisibilityEnum::guest);
+
+    livewire(EditIncident::class, ['record' => $incident->getKey()])
+        ->assertFormSet(['private_note' => 'Internal ticket SEC-482'])
+        ->fillForm(['private_note' => 'Escalated to the security team'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($incident->fresh()->private_note)->toBe('Escalated to the security team');
+
+    livewire(EditIncident::class, ['record' => $incident->getKey()])
+        ->assertFormSet(['private_note' => 'Escalated to the security team'])
+        ->fillForm(['private_note' => null])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($incident->fresh()->private_note)->toBeNull();
 });
 
 it('hides the notify subscribers toggle when subscriptions are not allowed', function () {
@@ -150,4 +194,19 @@ it('excludes already attached components from the attach action options', functi
     $options = ComponentOptions::forSelect($incident);
 
     expect(collect($options)->flatten()->all())->not->toContain('Already Attached');
+});
+
+it('lists incidents without an occurred time by their created time', function () {
+    $older = Incident::factory()->create([
+        'status' => IncidentStatusEnum::investigating,
+        'occurred_at' => now()->subDays(2),
+    ]);
+    $newer = Incident::factory()->create([
+        'status' => IncidentStatusEnum::investigating,
+        'occurred_at' => null,
+    ]);
+
+    livewire(ListIncidents::class)
+        ->assertCanSeeTableRecords([$newer, $older], inOrder: true)
+        ->assertTableColumnStateSet('occurred_at', $newer->created_at, $newer);
 });

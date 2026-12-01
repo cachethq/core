@@ -107,8 +107,8 @@
     }
   }
 
-  .status-overview {
-    overflow: hidden;
+  .status-overview,
+  .status-card {
     border: 1px solid rgb(24 24 27 / 12%);
     border-radius: 0.75rem;
     background: rgb(255 255 255 / 92%);
@@ -119,6 +119,10 @@
       background: rgb(24 24 27 / 76%);
       box-shadow: 0 12px 28px -24px rgb(0 0 0 / 60%);
     }
+  }
+
+  .status-overview {
+    overflow: hidden;
   }
 
   .status-overview__masthead {

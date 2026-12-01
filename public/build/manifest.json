@@ -1,6 +1,6 @@
 {
   "resources/css/cachet.css": {
-    "file": "assets/cachet-DisJv-HY.css",
+    "file": "assets/cachet-CPSd5DJI.css",
     "name": "cachet",
     "names": [
       "cachet.css"
@@ -9,7 +9,7 @@
     "isEntry": true
   },
   "resources/css/dashboard/theme.css": {
-    "file": "assets/theme-DY8H3v-i.css",
+    "file": "assets/theme-8cabsXJl.css",
     "name": "theme",
     "names": [
       "theme.css"
@@ -18,7 +18,7 @@
     "isEntry": true
   },
   "resources/js/cachet.js": {
-    "file": "assets/cachet-mqHuR0D8.js",
+    "file": "assets/cachet-Y32YRMX8.js",
     "name": "cachet",
     "src": "resources/js/cachet.js",
     "isEntry": true,
@@ -27,7 +27,7 @@
     ]
   },
   "resources/js/metrics.js": {
-    "file": "assets/metrics-osy1O_b8.js",
+    "file": "assets/metrics-BswEjL2X.js",
     "name": "metrics",
     "src": "resources/js/metrics.js",
     "isDynamicEntry": true

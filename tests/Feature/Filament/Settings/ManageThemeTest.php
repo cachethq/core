@@ -88,3 +88,17 @@ it('saves the theme mode setting', function (ThemeModeEnum $mode) {
 
     expect(app(ThemeSettings::class)->refresh()->theme_mode)->toBe($mode);
 })->with([ThemeModeEnum::light, ThemeModeEnum::dark, ThemeModeEnum::auto]);
+
+it('allows saving when a banner image is already stored', function () {
+    Storage::disk('public')->put('app-banner.png', 'fake-image-bytes');
+
+    $settings = app(ThemeSettings::class);
+    $settings->app_banner = 'app-banner.png';
+    $settings->save();
+
+    livewire(ManageTheme::class)
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(app(ThemeSettings::class)->refresh()->app_banner)->toBe('app-banner.png');
+});

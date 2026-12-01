@@ -16,7 +16,6 @@ use Cachet\Filament\Resources\Incidents\RelationManagers\ComponentsRelationManag
 use Cachet\Filament\Resources\Updates\RelationManagers\UpdatesRelationManager;
 use Cachet\Models\Incident;
 use Cachet\Settings\MailSettings;
-use Cachet\Status;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -27,6 +26,7 @@ use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
@@ -70,6 +70,11 @@ class IncidentResource extends Resource
                     MarkdownEditor::make('message')
                         ->label(__('cachet::incident.form.message_label'))
                         ->required()
+                        ->columnSpanFull(),
+                    Textarea::make('private_note')
+                        ->label(__('cachet::incident.form.private_note_label'))
+                        ->helperText(__('cachet::incident.form.private_note_helper'))
+                        ->rows(3)
                         ->columnSpanFull(),
                     DateTimePicker::make('occurred_at')
                         ->label(__('cachet::incident.form.occurred_at_label'))
@@ -170,8 +175,10 @@ class IncidentResource extends Resource
                     ->boolean(),
                 TextColumn::make('occurred_at')
                     ->label(__('cachet::incident.list.headers.occurred_at'))
+                    ->state(fn (Incident $record) => $record->timestamp)
                     ->dateTime()
-                    ->sortable(),
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query
+                        ->orderByRaw('coalesce(occurred_at, created_at) '.($direction === 'asc' ? 'asc' : 'desc'))),
                 TextColumn::make('published_at')
                     ->label(__('cachet::incident.list.headers.published_at'))
                     ->dateTime()
@@ -226,7 +233,7 @@ class IncidentResource extends Resource
             ])
             ->defaultSort(fn (Builder $query): Builder => $query
                 ->orderByRaw('case when status = ? then 1 else 0 end', [IncidentStatusEnum::fixed->value])
-                ->orderByDesc('occurred_at'))
+                ->orderByRaw('coalesce(occurred_at, created_at) desc'))
             ->emptyStateHeading(__('cachet::incident.list.empty_state.heading'))
             ->emptyStateDescription(__('cachet::incident.list.empty_state.description'));
     }
@@ -305,7 +312,7 @@ class IncidentResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return (string) (int) app(Status::class)->incidents()->unresolved;
+        return (string) Incident::query()->unresolved()->count();
     }
 
     public static function getNavigationBadgeColor(): string
