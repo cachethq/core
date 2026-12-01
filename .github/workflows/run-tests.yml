@@ -107,8 +107,9 @@ jobs:
       - name: Run PHPStan
         run: vendor/bin/phpstan --error-format=github
 
+  # Playwright 1.59.1 supports Ubuntu 24.04 but not Ubuntu 26.04.
   sqlite:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-assets
     strategy:
       fail-fast: false
@@ -179,7 +180,7 @@ jobs:
         run: composer test
 
   mysql:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-assets
 
     services:
@@ -274,7 +275,7 @@ jobs:
           DB_PASSWORD: password
 
   postgres:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-assets
 
     services:
