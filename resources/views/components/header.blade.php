@@ -15,6 +15,7 @@
                     {{ __('cachet::subscriber.status_page.subscribe.button_label') }}
                 </a>
             @endif
+            <x-cachet::theme-toggle />
             @if ($dashboardLoginLink)
                 <a data-slot="dashboard" href="{{ Cachet\Cachet::dashboardPath() }}" class="inline-flex min-h-10 items-center whitespace-nowrap rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground shadow-sm ring-1 ring-accent/30 transition hover:opacity-90">
                     {{ __('filament-panels::pages/dashboard.title') }}

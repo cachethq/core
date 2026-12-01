@@ -107,8 +107,9 @@ jobs:
       - name: Run PHPStan
         run: vendor/bin/phpstan --error-format=github
 
+  # Playwright 1.59.1 supports Ubuntu 24.04 but not Ubuntu 26.04.
   sqlite:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-assets
     strategy:
       fail-fast: false
@@ -160,6 +161,18 @@ jobs:
           name: build-assets
           path: public/build
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
       - name: Build tests environment
         run: composer build
 
@@ -167,7 +180,7 @@ jobs:
         run: composer test
 
   mysql:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-assets
 
     services:
@@ -237,6 +250,18 @@ jobs:
           name: build-assets
           path: public/build
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
       - name: Build tests environment
         run: composer build
 
@@ -250,7 +275,7 @@ jobs:
           DB_PASSWORD: password
 
   postgres:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-assets
 
     services:
@@ -318,6 +343,18 @@ jobs:
         with:
           name: build-assets
           path: public/build
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
 
       - name: Build tests environment
         run: composer build
