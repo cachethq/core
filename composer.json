@@ -19,7 +19,7 @@
         "source": "https://github.com/cachethq/core"
     },
     "require": {
-        "php": "^8.3",
+        "php": "^8.4",
         "ext-simplexml": "*",
         "cachethq/badger": "^5.0",
         "doctrine/dbal": "^3.6",

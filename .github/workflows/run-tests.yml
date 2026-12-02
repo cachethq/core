@@ -64,7 +64,7 @@ jobs:
             laravel: 12.x
             stability: prefer-stable
           # Dependency floor
-          - php: 8.3
+          - php: 8.4
             laravel: 12.x
             stability: prefer-lowest
           # PHP 8.5 (allowed failure)
@@ -114,12 +114,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: [8.4, 8.3]
+        php: [8.4]
         laravel: [13.x, 12.x]
         stability: [prefer-lowest, prefer-stable]
         include:
           # PHP 8.5 (allowed failure)
           - php: '8.5'
+            laravel: 13.x
+            stability: prefer-stable
+            allow-failure: true
+          - php: '8.6'
             laravel: 13.x
             stability: prefer-stable
             allow-failure: true
@@ -152,6 +156,11 @@ jobs:
 
       - name: Install dependencies
         run: |
+          # PHP 8.6 needs Pest 5; the dedicated Psalm workflow stays on PHP 8.4.
+          if [ "${{ matrix.php }}" = '8.6' ]; then
+            composer remove --dev psalm/plugin-laravel --no-interaction --no-update
+            composer require --dev 'pestphp/pest:^5.0' 'pestphp/pest-plugin-browser:^5.2' 'pestphp/pest-plugin-laravel:^5.0' 'pestphp/pest-plugin-type-coverage:^5.0' --no-interaction --no-update
+          fi
           composer require "laravel/framework:${{ matrix.laravel }}" --no-interaction --no-update
           composer update --${{ matrix.stability }} --prefer-dist --no-interaction
 
@@ -169,6 +178,10 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm ci
+
+      - name: Install Playwright for Pest 5
+        if: ${{ matrix.php == '8.6' }}
+        run: npm install --no-save --package-lock=false playwright@1.63.0
 
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
@@ -204,7 +217,7 @@ jobs:
             laravel: 13.x
             stability: prefer-stable
           # Dependency floor
-          - php: 8.3
+          - php: 8.4
             laravel: 12.x
             stability: prefer-lowest
           # PHP 8.5 (allowed failure)
@@ -298,7 +311,7 @@ jobs:
             laravel: 13.x
             stability: prefer-stable
           # Dependency floor
-          - php: 8.3
+          - php: 8.4
             laravel: 12.x
             stability: prefer-lowest
           # PHP 8.5 (allowed failure)

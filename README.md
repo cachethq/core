@@ -24,6 +24,8 @@
 
 This package provides the core functionality of [Cachet](https://github.com/cachethq/cachet) and may be installed into existing Laravel applications. Cachet 3.x will ship as a standalone Laravel application that requires this package.
 
+Cachet Core requires PHP 8.4 or later.
+
 ## Project Status
 
 Cachet 3.x is currently in development and is not yet completely ready for production use. We are actively working on the project and will provide updates as we progress.
