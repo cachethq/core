@@ -39,7 +39,7 @@ class GetIncident extends Tool
         $incident = Incident::query()
             ->viewableBy($this->isAuthenticated(), $this->tokenCan('incidents.manage'))
             ->with([
-                ...$this->componentRelations('components'),
+                'components' => fn ($query) => $query->visibleTo($this->isAuthenticated())->with($this->componentRelations()),
                 'tags',
                 'updates',
             ])
