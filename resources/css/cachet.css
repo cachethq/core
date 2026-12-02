@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @source not '../../public/build';
 @import '../../vendor/filament/support/resources/css/index.css';
+@import './surfaces.css';
 
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
@@ -97,28 +98,13 @@
 
 @layer components {
   .status-header {
-    border-bottom: 1px solid rgb(24 24 27 / 10%);
-    background: rgb(255 255 255 / 70%);
-    backdrop-filter: blur(12px);
-
-    @variant dark {
-      border-color: rgb(255 255 255 / 14%);
-      background: rgb(24 24 27 / 66%);
-    }
+    @apply cachet-navigation-surface;
+    border-bottom: 1px solid var(--cachet-navigation-divider);
   }
 
   .status-overview,
   .status-card {
-    border: 1px solid rgb(24 24 27 / 12%);
-    border-radius: 0.75rem;
-    background: rgb(255 255 255 / 92%);
-    box-shadow: 0 12px 28px -24px rgb(24 24 27 / 28%);
-
-    @variant dark {
-      border-color: rgb(255 255 255 / 14%);
-      background: rgb(24 24 27 / 76%);
-      box-shadow: 0 12px 28px -24px rgb(0 0 0 / 60%);
-    }
+    @apply cachet-card;
   }
 
   .status-overview {
