@@ -331,7 +331,7 @@ class SystemStatus extends ViewComponent
     }
 
     /**
-     * @param  iterable<ComponentStatusEnum|null>  $statuses
+     * @param  iterable<array-key, ComponentStatusEnum|null>  $statuses
      */
     private function worstStatus(iterable $statuses): ?ComponentStatusEnum
     {

@@ -9,6 +9,11 @@ class SendWebhookListener
 {
     public function __construct(private DispatchWebhooks $dispatcher) {}
 
+    /**
+     * @param  class-string  $eventName
+     * @param  array<int|string, mixed>  $data
+     * @return void
+     */
     public function handle(string $eventName, array $data)
     {
         // Does this class use the SendsWebhook trait?

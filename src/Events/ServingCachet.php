@@ -9,18 +9,9 @@ class ServingCachet
 {
     use Dispatchable;
 
-    /**
-     * The request instance.
-     *
-     * @var Request
-     */
+    /** @var Request */
     public $request;
 
-    /**
-     * Create a new event instance.
-     *
-     * @return void
-     */
     public function __construct(Request $request)
     {
         $this->request = $request;

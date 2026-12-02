@@ -7,6 +7,7 @@ use Spatie\WebhookServer\Events\WebhookCallEvent;
 
 class WebhookCallEventListener
 {
+    /** @return void */
     public function handle(WebhookCallEvent $event)
     {
         WebhookAttempt::create([
