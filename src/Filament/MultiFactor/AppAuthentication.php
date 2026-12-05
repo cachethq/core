@@ -41,9 +41,7 @@ class AppAuthentication extends BaseAppAuthentication
 
     /**
      * Restyles Filament's set-up wizard while reusing its verification and persistence logic.
-     * Only the visual QR code group is rebuilt; the one-time code input, with its validation
-     * and rate limiting, is kept as-is. If Filament's internal structure changes, the stock
-     * wizard is rendered unchanged.
+     * Only the visual QR code group is replaced, preserving Filament's validation fields.
      */
     protected function configureSetUpAction(Action $action): Action
     {
@@ -61,40 +59,34 @@ class AppAuthentication extends BaseAppAuthentication
 
                 $stepComponents = $appStep->getDefaultChildComponents();
 
-                $codeInput = is_array($stepComponents)
-                    ? collect($stepComponents)->first(fn (mixed $component): bool => $component instanceof OneTimeCodeInput)
-                    : null;
-
-                if (! $codeInput instanceof OneTimeCodeInput) {
+                if (! is_array($stepComponents)
+                    || ! ($stepComponents[0] ?? null) instanceof Group
+                    || ! ($stepComponents[1] ?? null) instanceof OneTimeCodeInput) {
                     return $wizard;
                 }
 
                 $secret = fn (): string => decrypt($action->getArguments()['encrypted'])['secret'];
 
-                $appStep->schema([
-                    Group::make([
-                        Text::make(__('filament-panels::auth/multi-factor/app/actions/set-up.modal.content.qr_code.instruction'))
-                            ->color('neutral'),
-                        Image::make(
-                            url: fn (): string => $this->generateQrCodeDataUri($secret()),
-                            alt: __('filament-panels::auth/multi-factor/app/actions/set-up.modal.content.qr_code.alt'),
-                        )
-                            ->imageHeight('10rem')
-                            ->alignCenter(),
-                        Flex::make([
-                            Text::make(__('filament-panels::auth/multi-factor/app/actions/set-up.modal.content.text_code.instruction'))
-                                ->color('neutral')
-                                ->grow(false),
-                            Text::make($secret)
-                                ->fontFamily(FontFamily::Mono)
-                                ->badge()
-                                ->copyable()
-                                ->copyMessage(__('filament-panels::auth/multi-factor/app/actions/set-up.modal.content.text_code.messages.copied'))
-                                ->grow(false),
-                        ])->from('sm'),
-                    ])
-                        ->dense(),
-                    $codeInput,
+                $stepComponents[0]->schema([
+                    Text::make(__('filament-panels::auth/multi-factor/app/actions/set-up.modal.content.qr_code.instruction'))
+                        ->color('neutral'),
+                    Image::make(
+                        url: fn (): string => $this->generateQrCodeDataUri($secret()),
+                        alt: __('filament-panels::auth/multi-factor/app/actions/set-up.modal.content.qr_code.alt'),
+                    )
+                        ->imageHeight('10rem')
+                        ->alignCenter(),
+                    Flex::make([
+                        Text::make(__('filament-panels::auth/multi-factor/app/actions/set-up.modal.content.text_code.instruction'))
+                            ->color('neutral')
+                            ->grow(false),
+                        Text::make($secret)
+                            ->fontFamily(FontFamily::Mono)
+                            ->badge()
+                            ->copyable()
+                            ->copyMessage(__('filament-panels::auth/multi-factor/app/actions/set-up.modal.content.text_code.messages.copied'))
+                            ->grow(false),
+                    ])->from('sm'),
                 ]);
 
                 return $wizard;

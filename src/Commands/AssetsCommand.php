@@ -21,9 +21,6 @@ class AssetsCommand extends Command
      */
     protected $description = "Publish Cachet's assets";
 
-    /**
-     * Execute the console command.
-     */
     public function handle(Filesystem $filesystem): int
     {
         $filesystem->copyDirectory(

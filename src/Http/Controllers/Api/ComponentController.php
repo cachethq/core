@@ -16,12 +16,12 @@ use Cachet\Filters\MetaFilter;
 use Cachet\Filters\TagsFilter;
 use Cachet\Http\Resources\Component as ComponentResource;
 use Cachet\Models\Component;
-use Cachet\Models\ComponentGroup;
 use Cachet\Models\Incident;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
@@ -30,6 +30,7 @@ use Illuminate\Support\Number;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedInclude;
 use Spatie\QueryBuilder\QueryBuilder;
+use TiMacDonald\JsonApi\JsonApiResourceCollection;
 
 #[Group('Components', weight: 1)]
 class ComponentController extends Controller
@@ -39,6 +40,8 @@ class ComponentController extends Controller
 
     /**
      * List Components
+     *
+     * @phpstan-return JsonApiResourceCollection<int, mixed>
      */
     #[QueryParameter('filter[status]', 'Filter by status', type: ComponentStatusEnum::class, example: 1)]
     #[QueryParameter('filter[name]', 'Filter by name.', example: 'My Component')]
@@ -94,19 +97,15 @@ class ComponentController extends Controller
      */
     protected function visibleComponents(): Builder
     {
-        $visibleGroups = ComponentGroup::query()->visible($this->isAuthenticated())->select('id');
-
         return Component::query()
             ->with(['unresolvedIncidents', 'activeMaintenance'])
-            ->unless($this->isAuthenticated(), fn (Builder $query) => $query->enabled())
-            ->where(function ($query) use ($visibleGroups): void {
-                $query->whereNull('component_group_id')
-                    ->orWhereIn('component_group_id', $visibleGroups);
-            });
+            ->visibleTo($this->isAuthenticated());
     }
 
     /**
      * Create Component
+     *
+     * @phpstan-return ComponentResource
      */
     public function store(CreateComponentRequestData $data, CreateComponent $createComponentAction)
     {
@@ -121,6 +120,8 @@ class ComponentController extends Controller
 
     /**
      * Get Component
+     *
+     * @phpstan-return JsonResponse
      */
     #[QueryParameter('include', 'Include related data (group, incidents, meta).', example: 'meta')]
     public function show(Component $component)
@@ -136,6 +137,8 @@ class ComponentController extends Controller
 
     /**
      * Update Component
+     *
+     * @phpstan-return ComponentResource
      */
     public function update(Request $request, UpdateComponentRequestData $data, Component $component, UpdateComponent $updateComponentAction)
     {
@@ -148,6 +151,8 @@ class ComponentController extends Controller
 
     /**
      * Delete Component
+     *
+     * @phpstan-return Response
      */
     public function destroy(Component $component, DeleteComponent $deleteComponentAction)
     {

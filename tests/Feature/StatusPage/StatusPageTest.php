@@ -1,10 +1,12 @@
 <?php
 
+use Cachet\Database\Seeders\DatabaseSeeder;
 use Cachet\Enums\ComponentGroupVisibilityEnum;
 use Cachet\Enums\ComponentStatusEnum;
 use Cachet\Enums\ComponentStatusSourceEnum;
 use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Enums\ResourceVisibilityEnum;
+use Cachet\Enums\ThemeModeEnum;
 use Cachet\Facades\CachetView;
 use Cachet\Models\Component;
 use Cachet\Models\ComponentGroup;
@@ -13,6 +15,7 @@ use Cachet\Models\Incident;
 use Cachet\Models\Metric;
 use Cachet\Models\Schedule;
 use Cachet\Settings\AppSettings;
+use Cachet\Settings\ThemeSettings;
 use Cachet\View\RenderHook;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -234,6 +237,23 @@ it('renders duration-based uptime for the rolling 90-day system status', functio
         ->and($page)->toContain('Sep 20, 2026: Major outage');
 });
 
+it('shows a full 90 days of uptime with recovered outages after a demo reset', function () {
+    $this->travelTo(Carbon::parse('2026-11-30 12:00:00'));
+    $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
+
+    $page = $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('data-component="system-status"', escape: false)
+        ->assertDontSee('No data')
+        ->assertDontSee('100.00% uptime')
+        ->getContent();
+
+    expect(substr_count($page, 'aria-label="Sep 2, 2026: Operational"'))->toBe(5) // Four components and their group summary.
+        ->and(substr_count($page, 'Status changed to Operational.'))->toBeGreaterThanOrEqual(12)
+        ->and(substr_count($page, 'aria-label="Nov 30, 2026: Operational"'))->toBe(3); // Only the existing documentation incident affects today.
+});
+
 it('includes incident and maintenance events with their standard icons', function () {
     Carbon::setTestNow('2026-09-30 12:00:00');
 
@@ -399,6 +419,58 @@ it('opens a collapsed unless incident system status group for an authenticated-o
 })->with([
     'guest' => [false],
     'signed in' => [true],
+]);
+
+it('shows the worst component status of a system status group', function (bool $showGroupStatus) {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->show_component_group_status = $showGroupStatus;
+    $settings->save();
+
+    $group = ComponentGroup::factory()->create(['name' => 'Core services']);
+    Component::factory()->create(['component_group_id' => $group->id, 'status' => ComponentStatusEnum::major_outage]);
+    Component::factory()->create(['component_group_id' => $group->id]);
+
+    $page = $this->get(route('cachet.status-page'))->assertOk()->getContent();
+    $header = str($page)->after('data-component-group-id="'.$group->id.'"')->before('Core services')->toString();
+
+    expect($header)->not->toContain('text-emerald-500');
+    if ($showGroupStatus) {
+        expect($header)->toContain('aria-label="Major outage"');
+    } else {
+        expect($header)->not->toContain('data-slot="status-icon"');
+    }
+})->with([
+    'group status shown' => [true],
+    'group status hidden' => [false],
+]);
+
+it('summarizes the statuses shown in the system status group', function (ComponentStatusEnum $status, Closure $setup) {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->show_component_group_status = true;
+    $settings->save();
+
+    $group = ComponentGroup::factory()->create(['collapsed' => ComponentGroupVisibilityEnum::collapsed]);
+    $component = Component::factory()->create(['component_group_id' => $group->id, 'status' => $status]);
+    $setup($component);
+
+    $page = str($this->get(route('cachet.status-page'))->assertOk()->getContent());
+    $header = $page->after('data-component-group-id="'.$group->id.'"')->before('</button>');
+    $row = $page->after('data-component-id="'.$component->id.'"')->before('</div>');
+    $icon = 'data-slot="status-icon" aria-label="'.$status->getLabel().'"';
+
+    expect($row->toString())->toContain($icon)
+        ->and($header->toString())->toContain($icon);
+})->with([
+    'disabled component in major outage' => [ComponentStatusEnum::operational, fn (Component $component) => Component::factory()->disabled()->create([
+        'component_group_id' => $component->component_group_id,
+        'status' => ComponentStatusEnum::major_outage,
+    ])],
+    'major outage during maintenance' => [ComponentStatusEnum::major_outage, fn (Component $component) => Schedule::factory()->published()->inProgress()->create()->components()->attach(
+        $component,
+        ['component_status' => ComponentStatusEnum::under_maintenance],
+    )],
 ]);
 
 function systemStatusGroupPattern(ComponentGroup $group, bool $open): string
@@ -692,6 +764,25 @@ it('links a component to an http url', function () {
         ->assertOk()
         ->assertSee('href="https://status.example.com/api"', escape: false);
 });
+
+it('lets visitors pick a theme when the theme mode is automatic', function () {
+    $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('data-theme-mode="auto"', escape: false)
+        ->assertSee('data-theme-toggle', escape: false);
+});
+
+it('forces the theme and hides the theme toggle when a theme mode is forced', function (ThemeModeEnum $mode) {
+    $settings = app(ThemeSettings::class);
+    $settings->theme_mode = $mode;
+    $settings->save();
+
+    $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSee('data-theme-mode="'.$mode->value.'"', escape: false)
+        ->assertSee('class="bg-accent-background text-zinc-700 dark:text-zinc-300 '.$mode->value.'"', escape: false)
+        ->assertDontSee('data-theme-toggle', escape: false);
+})->with([ThemeModeEnum::light, ThemeModeEnum::dark]);
 
 it('does not render raw html in component descriptions', function () {
     Component::factory()->create([

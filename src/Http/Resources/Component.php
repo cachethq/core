@@ -2,10 +2,11 @@
 
 namespace Cachet\Http\Resources;
 
+use Cachet\Models\Component as ComponentModel;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;
 
-/** @mixin \Cachet\Models\Component */
+/** @mixin ComponentModel */
 class Component extends JsonApiResource
 {
     public function toAttributes(Request $request): array

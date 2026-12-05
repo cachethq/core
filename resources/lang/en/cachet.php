@@ -19,4 +19,10 @@ return [
     'all_times_shown_in' => 'All times are shown in *:timezone*.',
     'rss_feed' => ':name RSS feed',
     'and' => 'and',
+    'theme' => [
+        'label' => 'Theme: :mode',
+        'auto' => 'System',
+        'light' => 'Light',
+        'dark' => 'Dark',
+    ],
 ];
