@@ -18,6 +18,8 @@ class Status
 
     protected ?object $incidents = null;
 
+    public function __construct(private readonly ?bool $viewerAuthenticated = null) {}
+
     /**
      * Get the current system status as an enum.
      *
@@ -89,14 +91,14 @@ class Status
     }
 
     /**
-     * Get an overview of the incidents visible to the public.
+     * Get an overview of the incidents visible to this audience.
      *
      * @return object{total: int, resolved: int, unresolved: int}
      */
     public function incidents(): object
     {
         return $this->incidents ??= Incident::query()
-            ->viewableBy(false)
+            ->viewableBy($this->viewerAuthenticated ?? false)
             ->toBase()
             ->selectRaw('count(*) as total')
             ->selectRaw('coalesce(sum(case when status = ? then 1 else 0 end), 0) as resolved', [IncidentStatusEnum::fixed->value])
@@ -105,7 +107,7 @@ class Status
     }
 
     /**
-     * Get the most recent update timestamp across enabled components and public incidents.
+     * Get the most recent update timestamp across visible components and incidents.
      *
      * Linking a component to an incident does not touch the component itself, so
      * incidents and their updates are considered too. Otherwise the status page
@@ -115,17 +117,16 @@ class Status
     public function lastUpdated(): ?CarbonInterface
     {
         return collect([
-            Component::query()
-                ->enabled()
+            $this->componentQuery()
                 ->latest('updated_at')
                 ->value('updated_at'),
             Incident::query()
-                ->viewableBy(false)
+                ->viewableBy($this->viewerAuthenticated ?? false)
                 ->latest('updated_at')
                 ->value('updated_at'),
             Update::query()
                 ->where('updateable_type', (new Incident)->getMorphClass())
-                ->whereIn('updateable_id', Incident::query()->viewableBy(false)->select('id'))
+                ->whereIn('updateable_id', Incident::query()->viewableBy($this->viewerAuthenticated ?? false)->select('id'))
                 ->latest('updated_at')
                 ->value('updated_at'),
         ])->filter()->max();
@@ -143,8 +144,7 @@ class Status
      */
     private function tally(): object
     {
-        $counts = Component::query()
-            ->enabled()
+        $counts = $this->componentQuery()
             ->toBase()
             ->selectRaw('status, count(*) as aggregate')
             ->groupBy('status')
@@ -156,13 +156,13 @@ class Status
             ]);
 
         $total = $tally->sum();
+        $incidents = $this->viewerAuthenticated === null ? 'unresolvedIncidents' : 'statusPageIncidents';
 
-        Component::query()
-            ->enabled()
+        $this->componentQuery()
             ->where(fn (Builder $query) => $query
-                ->whereHas('unresolvedIncidents')
+                ->whereHas($incidents)
                 ->orWhereHas('activeMaintenance'))
-            ->with(['unresolvedIncidents', 'activeMaintenance'])
+            ->with([$incidents, 'activeMaintenance'])
             ->each(function (Component $component) use (&$tally): void {
                 $baseline = $component->status;
                 $effective = $component->latest_status;
@@ -176,5 +176,13 @@ class Status
             });
 
         return (object) [...$tally->all(), 'total' => $total];
+    }
+
+    /** @return Builder<Component> */
+    private function componentQuery(): Builder
+    {
+        return $this->viewerAuthenticated === null
+            ? Component::query()->enabled()
+            : Component::query()->viewableBy($this->viewerAuthenticated);
     }
 }

@@ -23,7 +23,10 @@ class StatusPageController
     public function index(): View
     {
         return view('cachet::status-page.index', [
-            'schedules' => Schedule::query()->with(['updates', 'components'])->published()->incomplete()->orderBy('scheduled_at')->get(),
+            'schedules' => Schedule::query()->with([
+                'updates',
+                'components' => fn ($query) => $query->viewableBy(auth()->check()),
+            ])->published()->incomplete()->orderBy('scheduled_at')->get(),
 
             'display_graphs' => $this->appSettings->display_graphs,
         ]);
@@ -37,8 +40,8 @@ class StatusPageController
         abort_unless($incident->isViewableBy(auth()->check(), includeUnpublished: auth()->check()), 404);
 
         return view('cachet::status-page.incident', [
-            'incident' => $incident->loadMissing([
-                'components',
+            'incident' => $incident->load([
+                'components' => fn ($query) => $query->viewableBy(auth()->check()),
                 'updates' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'),
             ]),
         ]);
@@ -52,8 +55,8 @@ class StatusPageController
         abort_if(! $schedule->isPublished() && ! auth()->check(), 404);
 
         return view('cachet::status-page.schedule', [
-            'schedule' => $schedule->loadMissing([
-                'components',
+            'schedule' => $schedule->load([
+                'components' => fn ($query) => $query->viewableBy(auth()->check()),
                 'updates' => fn ($query) => $query->orderByDesc('created_at'),
             ]),
         ]);

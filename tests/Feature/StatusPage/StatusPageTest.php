@@ -27,6 +27,74 @@ it('renders the status page', function () {
         ->assertOk();
 });
 
+it('counts only visible components in the banner and favicon', function () {
+    app(AppSettings::class)->fill(['dynamic_favicon' => true])->save();
+
+    Component::factory()->create(['status' => ComponentStatusEnum::operational]);
+    $group = ComponentGroup::factory()->create(['visible' => ResourceVisibilityEnum::authenticated]);
+    Component::factory()->for($group, 'group')->create(['status' => ComponentStatusEnum::major_outage]);
+
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSee('All systems are operational.')
+        ->assertDontSee('favicon-major-outage.svg');
+});
+
+it('shows only viewable affected components on the timeline and event pages', function (bool $authenticated) {
+    if ($authenticated) {
+        $this->actingAs(User::factory()->create());
+    }
+
+    $staff = ComponentGroup::factory()->create(['visible' => ResourceVisibilityEnum::authenticated]);
+    $hidden = ComponentGroup::factory()->create(['visible' => ResourceVisibilityEnum::hidden]);
+    $components = [
+        Component::factory()->create(['name' => 'Public service'])->id,
+        Component::factory()->for($staff, 'group')->create(['name' => 'Staff service'])->id,
+        Component::factory()->for($hidden, 'group')->create(['name' => 'Hidden service'])->id,
+        Component::factory()->disabled()->create(['name' => 'Disabled service'])->id,
+    ];
+    $incident = Incident::factory()->create();
+    $schedule = Schedule::factory()->published()->inTheFuture()->create();
+    $events = [
+        $incident,
+        Incident::factory()->create(['stickied' => true]),
+        $schedule,
+        Schedule::factory()->published()->completed()->create(),
+    ];
+
+    foreach ($events as $event) {
+        $event->components()->attach($components, ['component_status' => ComponentStatusEnum::partial_outage]);
+    }
+
+    $urls = [
+        route('cachet.status-page'),
+        route('cachet.status-page.incident', $incident),
+        route('cachet.status-page.schedule', $schedule),
+    ];
+
+    foreach ($urls as $url) {
+        $response = $this->get($url)->assertOk()->assertSee('Public service')
+            ->assertDontSee('Hidden service')->assertDontSee('Disabled service');
+
+        if ($authenticated) {
+            $response->assertSee('Staff service');
+        } else {
+            $response->assertDontSee('Staff service');
+        }
+    }
+})->with([false, true]);
+
+it('includes staff incident impact on the signed-in status page but not the public badge', function () {
+    $this->actingAs(User::factory()->create());
+    $component = Component::factory()->create(['status' => ComponentStatusEnum::operational, 'created_at' => now()->subDay()]);
+    Incident::factory()->create(['visible' => ResourceVisibilityEnum::authenticated, 'occurred_at' => now()->subHour()])
+        ->components()->attach($component, ['component_status' => ComponentStatusEnum::major_outage]);
+
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSeeText('Some systems are experiencing major issues.')
+        ->assertSeeText('Major outage');
+    $this->get(route('cachet.status-page.badge'))->assertOk()->assertSee('All systems are operational.');
+});
+
 it('renders an SVG badge for the overall status page status', function () {
     Component::factory()->create(['status' => ComponentStatusEnum::operational]);
 
@@ -399,13 +467,14 @@ it('opens a collapsed unless incident system status group only for an unresolved
 ]);
 
 it('opens a collapsed unless incident system status group for an authenticated-only incident only when signed in', function (bool $authenticated) {
+    $this->travelTo(Carbon::parse('2026-09-20 12:00:00'));
     $settings = app(AppSettings::class);
     $settings->display_system_status = true;
     $settings->save();
 
     $group = ComponentGroup::factory()->create(['collapsed' => ComponentGroupVisibilityEnum::collapsed_unless_incident]);
-    Incident::factory()->create(['visible' => ResourceVisibilityEnum::authenticated])->components()->attach(
-        Component::factory()->create(['component_group_id' => $group->id]),
+    Incident::factory()->create(['visible' => ResourceVisibilityEnum::authenticated, 'occurred_at' => now()->subHour()])->components()->attach(
+        Component::factory()->create(['component_group_id' => $group->id, 'status' => ComponentStatusEnum::operational, 'created_at' => now()->subDay()]),
         ['component_status' => ComponentStatusEnum::major_outage],
     );
 
@@ -415,7 +484,8 @@ it('opens a collapsed unless incident system status group for an authenticated-o
 
     $page = $this->get(route('cachet.status-page'))->assertOk()->getContent();
 
-    expect($page)->toMatch(systemStatusGroupPattern($group, open: $authenticated));
+    expect($page)->toMatch(systemStatusGroupPattern($group, open: $authenticated))
+        ->toContain($authenticated ? 'Sep 20, 2026: Major outage' : 'Sep 20, 2026: Operational');
 })->with([
     'guest' => [false],
     'signed in' => [true],
