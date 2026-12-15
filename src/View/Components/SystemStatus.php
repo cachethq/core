@@ -25,7 +25,8 @@ use Illuminate\View\View;
  * @phpstan-type ComponentDays Collection<string, ComponentStatusEnum>
  * @phpstan-type DayEvent array{label: string, status: ComponentStatusEnum, icon: string}
  * @phpstan-type DayEvents Collection<string, list<DayEvent>>
- * @phpstan-type Outages Collection<int, array{start: CarbonInterface, end: ?CarbonInterface, incident: Incident}>
+ * @phpstan-type Outage array{start: CarbonInterface, end: ?CarbonInterface, incident: Incident}
+ * @phpstan-type Outages Collection<int, covariant Outage>
  * @phpstan-type ComponentRow array{model: Component, status: ComponentStatusEnum, days: ComponentDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
  * @phpstan-type GroupRow array{model: ComponentGroup, expanded: bool, components: Collection<int, covariant ComponentRow>, status: ComponentStatusEnum, days: StatusDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
  */
@@ -326,7 +327,7 @@ class SystemStatus extends ViewComponent
     /**
      * A fix closes one interval. Reopening starts another without counting the recovered gap.
      *
-     * @return list<array{start: CarbonInterface, end: ?CarbonInterface, incident: Incident}>
+     * @return list<Outage>
      */
     private function incidentIntervals(Incident $incident): array
     {
