@@ -9,6 +9,7 @@ use Cachet\Settings\AppSettings;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\OneTimeCodeInput;
+use Filament\Schemas\Components\Flex;
 use Filament\Schemas\Components\Image;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Wizard;
@@ -58,6 +59,14 @@ it('mounts the set up wizard with the restyled first step', function () {
         ->first(fn (mixed $component): bool => $component instanceof Image);
 
     expect($image->getImageHeight())->toBe('10rem');
+
+    $secret = decrypt($page->getMountedAction()->getArguments()['encrypted'])['secret'];
+
+    $textCode = collect($appStepComponents[0]->getChildComponents())
+        ->first(fn (mixed $component): bool => $component instanceof Flex)
+        ->getChildComponents()[1];
+
+    expect($textCode->getContent())->toBe($secret);
 });
 
 it('requires the current password to advance app authentication setup', function () {
