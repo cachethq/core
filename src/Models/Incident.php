@@ -38,6 +38,7 @@ use Illuminate\Support\Str;
  * @property ?int $component_id
  * @property string $name
  * @property ?IncidentStatusEnum $status
+ * @property ?Carbon $status_changed_at
  * @property string $message
  * @property ?string $private_note
  * @property ?Carbon $created_at
@@ -83,6 +84,7 @@ class Incident extends Model implements Metable
     /** @var array<string, string> */
     protected $casts = [
         'status' => IncidentStatusEnum::class,
+        'status_changed_at' => 'datetime',
         'visible' => ResourceVisibilityEnum::class,
         'stickied' => 'bool',
         'scheduled_at' => 'datetime',
@@ -125,9 +127,20 @@ class Incident extends Model implements Metable
         self::creating(function (Incident $model) {
             $model->guid = Str::uuid();
 
+            if ($model->status === IncidentStatusEnum::fixed) {
+                $model->status_changed_at ??= $model->updated_at ?? $model->created_at ?? $model->freshTimestamp();
+            }
+
             if ($model->published_at === null) {
                 $model->published_at = $model->freshTimestamp();
                 $model->published_notified_at = $model->freshTimestamp();
+            }
+        });
+
+        self::updating(function (Incident $model): void {
+            // Moving between open statuses doesn't restart an outage.
+            if ($model->isDirty('status') && ($model->status === IncidentStatusEnum::fixed || $model->getOriginal('status') === IncidentStatusEnum::fixed)) {
+                $model->status_changed_at = $model->freshTimestamp();
             }
         });
 
