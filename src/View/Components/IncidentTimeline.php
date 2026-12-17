@@ -84,7 +84,7 @@ class IncidentTimeline extends Component
     {
         return Incident::query()
             ->with([
-                'components',
+                'components' => fn ($query) => $query->viewableBy(auth()->check()),
                 'updates' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'),
             ])
             ->viewableBy(auth()->check())
@@ -132,7 +132,7 @@ class IncidentTimeline extends Component
     {
         return Incident::query()
             ->with([
-                'components',
+                'components' => fn ($query) => $query->viewableBy(auth()->check()),
                 'updates' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'),
             ])
             ->viewableBy(auth()->check())
@@ -150,7 +150,10 @@ class IncidentTimeline extends Component
     private function schedules(Carbon $startDate, Carbon $endDate): Collection
     {
         return Schedule::query()
-            ->with(['components', 'updates' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id')])
+            ->with([
+                'components' => fn ($query) => $query->viewableBy(auth()->check()),
+                'updates' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'),
+            ])
             ->published()
             ->inThePast()
             ->when($this->appSettings->recent_incidents_only, fn ($query) => $query->whereDate(

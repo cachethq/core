@@ -148,6 +148,12 @@ class Component extends Model implements Metable
         return $this->incidents()->unresolved()->viewableBy(false)->latest();
     }
 
+    /** @return BelongsToMany<Incident, $this, IncidentComponent> */
+    public function statusPageIncidents(): BelongsToMany
+    {
+        return $this->incidents()->unresolved()->viewableBy(auth()->check())->latest();
+    }
+
     /**
      * Get the published maintenance windows currently in progress for the component.
      *
@@ -231,6 +237,16 @@ class Component extends Model implements Metable
     }
 
     /**
+     * Scope to components the current audience can see on the status page.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeViewableBy(Builder $query, bool $authenticated): void
+    {
+        $query->visibleTo($authenticated)->when($authenticated, fn (Builder $query) => $query->enabled());
+    }
+
+    /**
      * Scope to a specific status.
      */
     public function scopeStatus(Builder $query, ComponentStatusEnum $status): void
@@ -265,9 +281,7 @@ class Component extends Model implements Metable
      */
     public function latestUnresolvedIncident(): Attribute
     {
-        return Attribute::get(fn () => $this->relationLoaded('unresolvedIncidents')
-            ? $this->unresolvedIncidents->first()
-            : $this->unresolvedIncidents()->first())->shouldCache();
+        return Attribute::get(fn () => $this->activeIncidents()->first())->shouldCache();
     }
 
     /**
@@ -366,7 +380,7 @@ class Component extends Model implements Metable
     }
 
     /**
-     * The unresolved, publicly visible incidents affecting this component.
+     * Use the page audience only when explicitly loaded by the status page.
      *
      * Uses the eager-loaded relation when available to avoid a query per component.
      *
@@ -374,6 +388,10 @@ class Component extends Model implements Metable
      */
     protected function activeIncidents(): Collection
     {
+        if ($this->relationLoaded('statusPageIncidents')) {
+            return $this->getRelation('statusPageIncidents');
+        }
+
         return $this->relationLoaded('unresolvedIncidents')
             ? $this->unresolvedIncidents
             : $this->unresolvedIncidents()->get();

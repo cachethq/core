@@ -140,7 +140,7 @@ class SystemStatus extends ViewComponent
             ->with([
                 'statusChanges' => fn ($query) => $query->where('created_at', '>=', $this->start)->orderBy('created_at'),
                 'incidents' => fn ($query) => $query
-                    ->viewableBy(false)
+                    ->viewableBy(auth()->check())
                     ->where(function ($query): void {
                         $query->where('incidents.occurred_at', '>=', $this->start)
                             ->orWhere('incidents.created_at', '>=', $this->start)

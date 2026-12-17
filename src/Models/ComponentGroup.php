@@ -111,9 +111,11 @@ class ComponentGroup extends Model implements Metable
     public function openIncidentCount(): int
     {
         return $this->components
-            ->flatMap(fn (Component $component) => $component->relationLoaded('unresolvedIncidents')
-                ? $component->unresolvedIncidents
-                : $component->unresolvedIncidents()->get())
+            ->flatMap(fn (Component $component) => match (true) {
+                $component->relationLoaded('statusPageIncidents') => $component->getRelation('statusPageIncidents'),
+                $component->relationLoaded('unresolvedIncidents') => $component->unresolvedIncidents,
+                default => $component->unresolvedIncidents()->get(),
+            })
             ->unique('id')
             ->count();
     }

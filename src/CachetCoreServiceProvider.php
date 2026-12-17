@@ -26,6 +26,8 @@ use Cachet\Models\Subscriber;
 use Cachet\Models\WebhookAttempt;
 use Cachet\Settings\AppSettings;
 use Cachet\Settings\MailSettings;
+use Cachet\View\Components\Cachet as StatusPage;
+use Cachet\View\Components\StatusBar;
 use Cachet\View\Composers\MailThemeComposer;
 use Cachet\View\ViewManager;
 use Dedoc\Scramble\Scramble;
@@ -66,6 +68,12 @@ class CachetCoreServiceProvider extends ServiceProvider
         $this->app->singleton(Cachet::class);
         $this->app->singleton(ViewManager::class);
         $this->app->scoped(Status::class);
+
+        // The banner and favicon share the viewer's status, independently of the public SVG badge.
+        $this->app->scoped('cachet.status-page.status', fn () => new Status(auth()->check()));
+        $this->app->when([StatusPage::class, StatusBar::class])
+            ->needs(Status::class)->give('cachet.status-page.status');
+
         $this->app->register(BadgerServiceProvider::class);
 
         $this->configureSettingsCache();
