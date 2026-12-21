@@ -97,6 +97,8 @@ class User extends Authenticatable implements CachetUser, FilamentUser, HasAppAu
 
     public function preferredLocale()
     {
-        return $this->preferred_locale;
+        // An empty string is the form's "System default" option: treat it like
+        // null so callers fall back to the browser language and app locale.
+        return $this->preferred_locale ?: null;
     }
 }
