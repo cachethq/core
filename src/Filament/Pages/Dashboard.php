@@ -20,7 +20,7 @@ class Dashboard extends \Filament\Pages\Dashboard
      */
     public function getWidgets(): array
     {
-        return [
+        $widgets = [
             SystemHealth::class,
             Overview::class,
             OpenIncidents::class,
@@ -29,5 +29,11 @@ class Dashboard extends \Filament\Pages\Dashboard
             Feed::class,
             Support::class,
         ];
+
+        if (! config('cachet.feed.enabled', true)) {
+            $widgets = array_values(array_diff($widgets, [Feed::class]));
+        }
+
+        return $widgets;
     }
 }
