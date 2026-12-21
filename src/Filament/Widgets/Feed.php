@@ -8,6 +8,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Support\Uri;
 use Throwable;
@@ -93,7 +94,12 @@ class Feed extends Widget
 
             return $posts;
         } catch (Throwable $e) {
-            report($e);
+            // The feed is decoration on the dashboard: a server without
+            // outbound internet should not log an error every cache period.
+            Log::debug('Could not fetch the Cachet blog feed.', [
+                'uri' => $uri,
+                'exception' => $e->getMessage(),
+            ]);
 
             return [];
         } finally {
