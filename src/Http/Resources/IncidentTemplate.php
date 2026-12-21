@@ -2,12 +2,15 @@
 
 namespace Cachet\Http\Resources;
 
+use Cachet\Http\Resources\Concerns\SerializesDateTime;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;
 
 /** @mixin \Cachet\Models\IncidentTemplate */
 class IncidentTemplate extends JsonApiResource
 {
+    use SerializesDateTime;
+
     public function toAttributes(Request $request): array
     {
         return [
@@ -16,14 +19,8 @@ class IncidentTemplate extends JsonApiResource
             'slug' => $this->slug,
             'template' => $this->template,
             'engine' => $this->engine,
-            'created' => [
-                'human' => $this->created_at?->diffForHumans(),
-                'string' => $this->created_at?->toDateTimeString(),
-            ],
-            'updated' => [
-                'human' => $this->updated_at?->diffForHumans(),
-                'string' => $this->updated_at?->toDateTimeString(),
-            ],
+            'created' => $this->dateTime($this->created_at),
+            'updated' => $this->dateTime($this->updated_at),
         ];
     }
 }

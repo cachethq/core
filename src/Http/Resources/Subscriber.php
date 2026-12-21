@@ -2,12 +2,15 @@
 
 namespace Cachet\Http\Resources;
 
+use Cachet\Http\Resources\Concerns\SerializesDateTime;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;
 
 /** @mixin \Cachet\Models\Subscriber */
 class Subscriber extends JsonApiResource
 {
+    use SerializesDateTime;
+
     public function toAttributes(Request $request): array
     {
         return [
@@ -15,22 +18,13 @@ class Subscriber extends JsonApiResource
             'email' => $this->email,
             'global' => (bool) $this->global,
             'verified' => $this->hasVerifiedEmail(),
-            'verified_at' => [
-                'human' => $this->email_verified_at?->diffForHumans(),
-                'string' => $this->email_verified_at?->toDateTimeString(),
-            ],
+            'verified_at' => $this->dateTime($this->email_verified_at),
             'meta' => $this->when(
                 $this->resource->relationLoaded('meta'),
                 fn () => $this->meta->pluck('value', 'key'),
             ),
-            'created' => [
-                'human' => $this->created_at?->diffForHumans(),
-                'string' => $this->created_at?->toDateTimeString(),
-            ],
-            'updated' => [
-                'human' => $this->updated_at?->diffForHumans(),
-                'string' => $this->updated_at?->toDateTimeString(),
-            ],
+            'created' => $this->dateTime($this->created_at),
+            'updated' => $this->dateTime($this->updated_at),
         ];
     }
 

@@ -2,12 +2,15 @@
 
 namespace Cachet\Http\Resources;
 
+use Cachet\Http\Resources\Concerns\SerializesDateTime;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;
 
 /** @mixin \Cachet\Models\Metric */
 class Metric extends JsonApiResource
 {
+    use SerializesDateTime;
+
     public function toAttributes(Request $request): array
     {
         return [
@@ -23,14 +26,8 @@ class Metric extends JsonApiResource
             'threshold' => $this->threshold,
             'order' => $this->order,
             'visible' => $this->visible,
-            'created' => [
-                'human' => $this->created_at?->diffForHumans(),
-                'string' => $this->created_at?->toDateTimeString(),
-            ],
-            'updated' => [
-                'human' => $this->updated_at?->diffForHumans(),
-                'string' => $this->updated_at?->toDateTimeString(),
-            ],
+            'created' => $this->dateTime($this->created_at),
+            'updated' => $this->dateTime($this->updated_at),
         ];
     }
 

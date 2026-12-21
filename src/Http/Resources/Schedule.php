@@ -2,12 +2,15 @@
 
 namespace Cachet\Http\Resources;
 
+use Cachet\Http\Resources\Concerns\SerializesDateTime;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;
 
 /** @mixin \Cachet\Models\Schedule */
 class Schedule extends JsonApiResource
 {
+    use SerializesDateTime;
+
     public function toAttributes(Request $request): array
     {
         return [
@@ -22,26 +25,11 @@ class Schedule extends JsonApiResource
                 'human' => $this->status->getLabel(),
                 'value' => $this->status->value,
             ],
-            'scheduled' => [
-                'human' => $this->scheduled_at->diffForHumans(),
-                'string' => $this->scheduled_at->toDateTimeString(),
-            ],
-            'completed' => [
-                'human' => $this->completed_at?->diffForHumans(),
-                'string' => $this->completed_at?->toDateTimeString(),
-            ],
-            'published' => [
-                'human' => $this->published_at?->diffForHumans(),
-                'string' => $this->published_at?->toDateTimeString(),
-            ],
-            'created' => [
-                'human' => $this->created_at?->diffForHumans(),
-                'string' => $this->created_at?->toDateTimeString(),
-            ],
-            'updated' => [
-                'human' => $this->updated_at?->diffForHumans(),
-                'string' => $this->updated_at?->toDateTimeString(),
-            ],
+            'scheduled' => $this->dateTime($this->scheduled_at),
+            'completed' => $this->dateTime($this->completed_at),
+            'published' => $this->dateTime($this->published_at),
+            'created' => $this->dateTime($this->created_at),
+            'updated' => $this->dateTime($this->updated_at),
         ];
     }
 
