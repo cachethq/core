@@ -1,6 +1,6 @@
 <?php
 
-namespace Cachet\Http\Resources\Concerns;
+namespace Cachet\Http\Concerns;
 
 use Carbon\CarbonInterface;
 

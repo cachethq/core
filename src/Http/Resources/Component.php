@@ -2,7 +2,7 @@
 
 namespace Cachet\Http\Resources;
 
-use Cachet\Http\Resources\Concerns\SerializesDateTime;
+use Cachet\Http\Concerns\SerializesDateTime;
 use Cachet\Models\Component as ComponentModel;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;

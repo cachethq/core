@@ -2,7 +2,7 @@
 
 namespace Cachet\Http\Resources;
 
-use Cachet\Http\Resources\Concerns\SerializesDateTime;
+use Cachet\Http\Concerns\SerializesDateTime;
 use Cachet\Models\Incident as IncidentModel;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
