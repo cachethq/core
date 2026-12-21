@@ -60,7 +60,7 @@ final class CheckResult extends BaseData
     /**
      * The attributes used to persist this result as a component check.
      *
-     * @return array<string, mixed>
+     * @return array{status: ComponentStatusEnum, successful: bool, response_code: ?int, response_time: ?int}
      */
     public function toCheckAttributes(): array
     {

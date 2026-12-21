@@ -6,6 +6,7 @@ use Cachet\Enums\ComponentStatusEnum;
 use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Enums\ResourceVisibilityEnum;
 use Cachet\Filament\Components\ComponentOptions;
+use Cachet\Filament\Resources\Incidents\IncidentResource;
 use Cachet\Filament\Resources\Incidents\Pages\CreateIncident;
 use Cachet\Filament\Resources\Incidents\Pages\EditIncident;
 use Cachet\Filament\Resources\Incidents\Pages\ListIncidents;
@@ -16,6 +17,7 @@ use Cachet\Models\Incident;
 use Cachet\Models\Subscriber;
 use Cachet\Notifications\NewIncidentNotification;
 use Cachet\Settings\MailSettings;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Notification;
 use Workbench\App\User;
@@ -27,6 +29,15 @@ beforeEach(function () {
     Filament::setCurrentPanel(Filament::getPanel('cachet'));
 
     actingAs(User::factory()->create(['is_admin' => true]));
+});
+
+it('counts every open incident in the navigation badge', function () {
+    Incident::factory()->create(['status' => IncidentStatusEnum::investigating, 'visible' => ResourceVisibilityEnum::authenticated]);
+    Incident::factory()->create(['status' => IncidentStatusEnum::identified, 'visible' => ResourceVisibilityEnum::hidden]);
+    Incident::factory()->create(['status' => IncidentStatusEnum::fixed, 'visible' => ResourceVisibilityEnum::guest]);
+
+    expect(IncidentResource::getNavigationBadge())->toBe('2')
+        ->and(IncidentResource::getNavigationBadgeColor())->toBe('danger');
 });
 
 it('can create, reload, edit and clear a private note on a public incident', function () {
@@ -184,4 +195,85 @@ it('excludes already attached components from the attach action options', functi
     $options = ComponentOptions::forSelect($incident);
 
     expect(collect($options)->flatten()->all())->not->toContain('Already Attached');
+});
+
+it('lists incidents without an occurred time by their created time', function () {
+    $older = Incident::factory()->create([
+        'status' => IncidentStatusEnum::investigating,
+        'occurred_at' => now()->subDays(2),
+    ]);
+    $newer = Incident::factory()->create([
+        'status' => IncidentStatusEnum::investigating,
+        'occurred_at' => null,
+    ]);
+
+    livewire(ListIncidents::class)
+        ->assertCanSeeTableRecords([$newer, $older], inOrder: true)
+        ->assertTableColumnStateSet('occurred_at', $newer->created_at, $newer);
+});
+
+it('syncs the incident status when an update is deleted from the updates tab', function () {
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::fixed]);
+    $incident->updates()->create([
+        'message' => 'Cause identified.',
+        'status' => IncidentStatusEnum::identified,
+        'user_id' => auth()->id(),
+        'created_at' => now()->subHour(),
+    ]);
+    $fixed = $incident->updates()->create([
+        'message' => 'All fixed.',
+        'status' => IncidentStatusEnum::fixed,
+        'user_id' => auth()->id(),
+    ]);
+
+    livewire(UpdatesRelationManager::class, [
+        'ownerRecord' => $incident,
+        'pageClass' => EditIncident::class,
+    ])
+        ->callAction(TestAction::make('delete')->table($fixed));
+
+    expect($incident->fresh()->status)->toBe(IncidentStatusEnum::identified);
+});
+
+it('syncs the incident status when updates are bulk deleted from the updates tab', function () {
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::fixed]);
+    $incident->updates()->create([
+        'message' => 'Cause identified.',
+        'status' => IncidentStatusEnum::identified,
+        'user_id' => auth()->id(),
+        'created_at' => now()->subHour(),
+    ]);
+    $fixed = $incident->updates()->create([
+        'message' => 'All fixed.',
+        'status' => IncidentStatusEnum::fixed,
+        'user_id' => auth()->id(),
+    ]);
+
+    livewire(UpdatesRelationManager::class, [
+        'ownerRecord' => $incident,
+        'pageClass' => EditIncident::class,
+    ])
+        ->selectTableRecords([$fixed])
+        ->callAction(TestAction::make('delete')->table()->bulk());
+
+    expect($incident->fresh()->status)->toBe(IncidentStatusEnum::identified);
+});
+
+it('syncs the incident status when an update status is edited from the updates tab', function () {
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::identified]);
+    $update = $incident->updates()->create([
+        'message' => 'Cause identified.',
+        'status' => IncidentStatusEnum::identified,
+        'user_id' => auth()->id(),
+    ]);
+
+    livewire(UpdatesRelationManager::class, [
+        'ownerRecord' => $incident,
+        'pageClass' => EditIncident::class,
+    ])
+        ->callAction(TestAction::make('edit')->table($update), data: [
+            'status' => IncidentStatusEnum::fixed,
+        ]);
+
+    expect($incident->fresh()->status)->toBe(IncidentStatusEnum::fixed);
 });

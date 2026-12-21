@@ -131,6 +131,7 @@ class CachetCoreServiceProvider extends ServiceProvider
             'Cachet\Events\Components\*',
             'Cachet\Events\Subscribers\*',
             'Cachet\Events\Metrics\*',
+            'Cachet\Events\Schedules\*',
         ], SendWebhookListener::class);
         Event::listen([WebhookCallSucceededEvent::class, WebhookCallFailedEvent::class], WebhookCallEventListener::class);
 
@@ -324,7 +325,7 @@ class CachetCoreServiceProvider extends ServiceProvider
             $schedule = $this->app->make(\Illuminate\Console\Scheduling\Schedule::class);
             $demoMode = fn () => Cachet::demoMode();
 
-            $schedule->command('cachet:beacon')->daily();
+            $schedule->command('cachet:beacon')->daily()->when(fn () => config('cachet.beacon'));
 
             $schedule->command('cachet:notify-long-running-incidents')->hourly();
 

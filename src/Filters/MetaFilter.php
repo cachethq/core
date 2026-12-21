@@ -3,6 +3,7 @@
 namespace Cachet\Filters;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Spatie\QueryBuilder\Filters\Filter;
 
 class MetaFilter implements Filter
@@ -14,12 +15,13 @@ class MetaFilter implements Filter
      * `?filter[meta][region]=eu-west` becomes `['region' => 'eu-west']`. Every
      * provided pair must match for a record to be included.
      *
-     * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
+     * @param  Builder<covariant Model>  $query
+     * @param  mixed  $value
      */
     public function __invoke(Builder $query, $value, string $property): void
     {
         foreach ($this->pairs($value) as $key => $expected) {
-            $query->whereHas('meta', function (Builder $query) use ($key, $expected) {
+            $query->whereHas('meta', function (Builder $query) use ($key, $expected): void {
                 $query->where('key', $key)->whereIn('value', $this->encodings($expected));
             });
         }

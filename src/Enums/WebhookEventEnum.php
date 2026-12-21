@@ -19,6 +19,10 @@ enum WebhookEventEnum: string
     case metric_point_created = 'metric_point_created';
     case metric_point_deleted = 'metric_point_deleted';
 
+    case schedule_created = 'schedule_created';
+    case schedule_updated = 'schedule_updated';
+    case schedule_deleted = 'schedule_deleted';
+
     case subscriber_created = 'subscriber_created';
     case subscriber_unsubscribed = 'subscriber_unsubscribed';
     case subscriber_verified = 'subscriber_verified';

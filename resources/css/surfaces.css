@@ -1,0 +1,24 @@
+/* Each entry point supplies its own dark variant. */
+@utility cachet-navigation-surface {
+    --cachet-navigation-divider: rgb(24 24 27 / 10%);
+    background: rgb(255 255 255 / 70%);
+    backdrop-filter: blur(12px);
+
+    @variant dark {
+        --cachet-navigation-divider: rgb(255 255 255 / 14%);
+        background: rgb(24 24 27 / 66%);
+    }
+}
+
+@utility cachet-card {
+    border: 1px solid rgb(24 24 27 / 12%);
+    border-radius: 0.75rem;
+    background: rgb(255 255 255 / 92%);
+    box-shadow: 0 12px 28px -24px rgb(24 24 27 / 28%);
+
+    @variant dark {
+        border-color: rgb(255 255 255 / 14%);
+        background: rgb(24 24 27 / 76%);
+        box-shadow: 0 12px 28px -24px rgb(0 0 0 / 60%);
+    }
+}

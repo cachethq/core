@@ -7,7 +7,7 @@
         </a>
     </div>
 
-    <div data-slot="content" class="group relative overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/15">
+    <div data-slot="content" class="status-card group relative overflow-hidden">
         <ul data-slot="list" class="divide-y divide-zinc-900/10 dark:divide-white/15">
             @foreach($schedules as $schedule)
                 <x-cachet::schedule :schedule="$schedule" />

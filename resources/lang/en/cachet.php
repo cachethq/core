@@ -21,4 +21,10 @@ return [
     'rss_feed_link' => 'RSS feed',
     'rss_incidents_feed' => 'Incidents RSS feed',
     'rss_maintenance_feed' => 'Maintenance RSS feed',
+    'theme' => [
+        'label' => 'Theme: :mode',
+        'auto' => 'System',
+        'light' => 'Light',
+        'dark' => 'Dark',
+    ],
 ];

@@ -137,7 +137,7 @@ it('does not allow guests to call write tools', function () {
         'name' => 'create_incident',
         'arguments' => ['name' => 'Incident', 'status' => 1, 'message' => 'Test'],
     ]))
-        ->assertOk()
+        ->assertBadRequest()
         ->assertJsonPath('error.message', 'Tool [create_incident] not found.');
 });
 

@@ -93,6 +93,8 @@ it('exposes unpublished schedules to the mcp server for dashboard management', f
     Schedule::factory()->create(['name' => 'Published now']);
     Schedule::factory()->scheduled()->create(['name' => 'Prescheduled']);
 
+    Sanctum::actingAs(User::factory()->create(), ['schedules.manage']);
+
     CachetServer::tool(ListSchedules::class)
         ->assertOk()
         ->assertStructuredContent(fn (AssertableJson $json) => $json->has('data', 2)->etc());
@@ -101,7 +103,26 @@ it('exposes unpublished schedules to the mcp server for dashboard management', f
 it('exposes a single unpublished schedule to the mcp server', function () {
     $schedule = Schedule::factory()->scheduled()->create(['name' => 'Prescheduled']);
 
+    Sanctum::actingAs(User::factory()->create(), ['schedules.manage']);
+
     CachetServer::tool(GetSchedule::class, ['id' => $schedule->id])
         ->assertOk()
         ->assertSee('Prescheduled');
+});
+
+it('hides unpublished schedules from a read-only mcp token', function () {
+    $published = Schedule::factory()->create(['name' => 'Published now']);
+    $unpublished = Schedule::factory()->scheduled()->create();
+
+    Sanctum::actingAs(User::factory()->create(), ['schedules.view']);
+
+    CachetServer::tool(ListSchedules::class)
+        ->assertOk()
+        ->assertStructuredContent(fn (AssertableJson $json) => $json
+            ->has('data', 1)
+            ->where('data.0.id', $published->id)
+            ->etc());
+
+    CachetServer::tool(GetSchedule::class, ['id' => $unpublished->id])
+        ->assertHasErrors(["Schedule [{$unpublished->id}] not found."]);
 });

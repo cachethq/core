@@ -1,4 +1,5 @@
 {{ \Cachet\Facades\CachetView::renderHook(\Cachet\View\RenderHook::STATUS_PAGE_SYSTEM_STATUS_BEFORE) }}
+@php($showComponentGroupStatus = app(\Cachet\Settings\AppSettings::class)->show_component_group_status)
 <section data-component="system-status" class="status-overview">
     <header class="status-overview__masthead">
         <h2 data-slot="title" class="font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{{ __('cachet::system_status.title') }}</h2>
@@ -12,13 +13,18 @@
     <div class="divide-y divide-zinc-900/10 dark:divide-white/15">
         @foreach ($groups as $group)
             {{ \Cachet\Facades\CachetView::renderHook(\Cachet\View\RenderHook::STATUS_PAGE_SYSTEM_STATUS_GROUP_BEFORE) }}
-            <div data-component="system-status-group" data-component-group-id="{{ $group['model']->getKey() }}" x-data x-disclosure>
+            <div data-component="system-status-group" data-component-group-id="{{ $group['model']->getKey() }}" x-data x-disclosure @if ($group['expanded']) default-open @endif>
                 <button data-slot="trigger" x-disclosure:button class="w-full px-5 py-4 text-left transition hover:bg-zinc-50/60 dark:hover:bg-white/[0.02] sm:px-6">
                     <div class="flex items-center justify-between gap-4">
                         <span class="flex min-w-0 items-center gap-2">
-                            <span x-show="! $disclosure.isOpen" class="flex shrink-0">
-                                <x-heroicon-s-check-circle class="size-4 text-emerald-500" />
-                            </span>
+                            @if ($showComponentGroupStatus)
+                                <span x-show="! $disclosure.isOpen" class="flex shrink-0">
+                                    @svg($group['status']->getIcon(), 'size-4 shrink-0 '.$group['status']->getTextColorClasses(), [
+                                        'data-slot' => 'status-icon',
+                                        'aria-label' => $group['status']->getLabel(),
+                                    ])
+                                </span>
+                            @endif
                             <span class="truncate font-semibold text-zinc-900 dark:text-zinc-100">{{ $group['model']->name }}</span>
                             <x-heroicon-m-chevron-down ::class="$disclosure.isOpen && 'rotate-180'" class="size-3.5 shrink-0 text-zinc-400 transition" />
                             <span class="hidden shrink-0 text-sm text-zinc-500 dark:text-zinc-400 lg:inline">{{ trans_choice('cachet::system_status.component_count', $group['components']->count(), ['count' => $group['components']->count()]) }}</span>
@@ -32,7 +38,8 @@
                     </div>
                 </button>
 
-                <div data-slot="content" x-disclosure:panel x-collapse class="border-t border-zinc-900/10 bg-zinc-50/40 dark:border-white/15 dark:bg-white/[0.02]">
+                {{-- Avoid reflowing the component history grids on every frame of a height animation. --}}
+                <div data-slot="content" x-disclosure:panel class="border-t border-zinc-900/10 bg-zinc-50/40 dark:border-white/15 dark:bg-white/[0.02]">
                     <div class="divide-y divide-zinc-900/10 dark:divide-white/15">
                         @foreach ($group['components'] as $componentRow)
                             {{ \Cachet\Facades\CachetView::renderHook(\Cachet\View\RenderHook::STATUS_PAGE_SYSTEM_STATUS_COMPONENT_BEFORE) }}

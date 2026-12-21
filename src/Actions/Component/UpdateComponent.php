@@ -15,9 +15,6 @@ class UpdateComponent
         //
     }
 
-    /**
-     * Handle the action.
-     */
     public function handle(Component $component, UpdateComponentRequestData $data, ?Authenticatable $user = null): Component
     {
         DB::transaction(function () use ($component, $data, $user): void {
