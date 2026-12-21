@@ -15,7 +15,7 @@ return new class extends Migration
     {
         Schema::create('incident_components', function (Blueprint $table) {
             $table->increments('id');
-            $table->integer('incident_id')->unsigned()->index();
+            $table->integer('incident_id')->unsigned();
             $table->integer('component_id')->unsigned()->index();
             $table->integer('status_id')->unsigned()->index();
             $table->timestamps();
