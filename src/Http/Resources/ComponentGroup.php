@@ -2,12 +2,15 @@
 
 namespace Cachet\Http\Resources;
 
+use Cachet\Http\Concerns\SerializesDateTime;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;
 
 /** @mixin \Cachet\Models\ComponentGroup */
 class ComponentGroup extends JsonApiResource
 {
+    use SerializesDateTime;
+
     public function toAttributes(Request $request): array
     {
         return [
@@ -22,14 +25,8 @@ class ComponentGroup extends JsonApiResource
                 $this->resource->relationLoaded('meta'),
                 fn () => $this->meta->pluck('value', 'key'),
             ),
-            'created' => [
-                'human' => $this->created_at?->diffForHumans(),
-                'string' => $this->created_at?->toDateTimeString(),
-            ],
-            'updated' => [
-                'human' => $this->updated_at?->diffForHumans(),
-                'string' => $this->updated_at?->toDateTimeString(),
-            ],
+            'created' => $this->dateTime($this->created_at),
+            'updated' => $this->dateTime($this->updated_at),
         ];
     }
 
