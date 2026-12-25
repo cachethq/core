@@ -2,11 +2,11 @@
 
 return [
     'system_health' => [
-        'empty' => '尚未配置任何組件。',
-        'add_component' => '添加組件',
+        'empty' => '尚未設定任何元件。',
+        'add_component' => '新增元件',
     ],
     'open_incidents' => [
-        'heading' => '未解決的事件',
+        'heading' => '未結案的事件',
         'headers' => [
             'name' => '名稱',
             'status' => '狀態',
@@ -14,11 +14,11 @@ return [
             'components' => '受影響的元件',
         ],
         'actions' => [
-            'create' => '創建事件',
+            'create' => '建立事件',
         ],
         'empty_state' => [
-            'heading' => '沒有未解決的事件',
-            'description' => '一切正常。尚未修復的事件將顯示在這裡。',
+            'heading' => '沒有未結案的事件',
+            'description' => '一切正常。尚未修復的事件會顯示在這裡。',
         ],
     ],
     'upcoming_maintenance' => [
@@ -26,14 +26,14 @@ return [
         'headers' => [
             'name' => '名稱',
             'status' => '狀態',
-            'scheduled_at' => '預定時間',
+            'scheduled_at' => '排程時間',
         ],
         'actions' => [
-            'create' => '安排維護',
+            'create' => '排程維護',
         ],
         'empty_state' => [
-            'heading' => '沒有計劃的維護',
-            'description' => '即將進行和進行中的維護將顯示在這裡。',
+            'heading' => '沒有排程的維護',
+            'description' => '即將開始與進行中的維護時段會顯示在這裡。',
         ],
     ],
 ];
