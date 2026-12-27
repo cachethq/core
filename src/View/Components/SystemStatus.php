@@ -25,6 +25,8 @@ use Illuminate\View\View;
  * @phpstan-type ComponentDays Collection<string, ComponentStatusEnum>
  * @phpstan-type DayEvent array{label: string, status: ComponentStatusEnum, icon: string}
  * @phpstan-type DayEvents Collection<string, list<DayEvent>>
+ * @phpstan-type Outage array{start: CarbonInterface, end: ?CarbonInterface, incident: Incident}
+ * @phpstan-type Outages Collection<int, covariant Outage>
  * @phpstan-type ComponentRow array{model: Component, status: ComponentStatusEnum, days: ComponentDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
  * @phpstan-type GroupRow array{model: ComponentGroup, expanded: bool, components: Collection<int, covariant ComponentRow>, status: ComponentStatusEnum, days: StatusDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
  */
@@ -145,9 +147,11 @@ class SystemStatus extends ViewComponent
                         $query->where('incidents.occurred_at', '>=', $this->start)
                             ->orWhere('incidents.created_at', '>=', $this->start)
                             ->orWhereIn('incidents.status', IncidentStatusEnum::unresolved())
-                            ->orWhereHas('updates', fn ($query) => $query->where('updates.created_at', '>=', $this->start));
+                            ->orWhereNull('incidents.status')
+                            ->orWhere('incidents.status_changed_at', '>=', $this->start)
+                            ->orWhereHas('updates', fn ($query) => $query->whereNotNull('status')->where('updates.created_at', '>=', $this->start));
                     })
-                    ->with('updates'),
+                    ->with(['updates' => fn ($query) => $query->whereNotNull('status')->orderBy('created_at')->orderBy('id')]),
                 'schedules' => fn ($query) => $query
                     ->published()
                     ->where('scheduled_at', '<=', $this->end)
@@ -156,14 +160,15 @@ class SystemStatus extends ViewComponent
             ->get()
             ->toBase()
             ->map(function (Component $component): array {
-                $uptime = $this->uptime($component);
+                $outages = $component->incidents->flatMap($this->incidentIntervals(...));
+                $uptime = $this->uptime($component, $outages);
 
                 /** @var ComponentRow $row */
                 $row = [
                     'model' => $component,
-                    'status' => $this->statusAt($component, $this->end) ?? ComponentStatusEnum::unknown,
+                    'status' => $this->statusAt($component, $this->end, $outages) ?? ComponentStatusEnum::unknown,
                     'days' => $uptime['days'],
-                    'events' => $this->events($component, $uptime['days']),
+                    'events' => $this->events($component, $uptime['days'], $outages),
                     'uptime' => $uptime['uptime'],
                     'available_seconds' => $uptime['available_seconds'],
                     'operational_seconds' => $uptime['operational_seconds'],
@@ -179,19 +184,17 @@ class SystemStatus extends ViewComponent
     /**
      * Calculate daily severity and exact uptime from every effective status interval.
      *
+     * @param  Outages  $outages
      * @return array{days: ComponentDays, uptime: float|null, available_seconds: float, operational_seconds: float}
      */
-    private function uptime(Component $component): array
+    private function uptime(Component $component, Collection $outages): array
     {
         $days = collect($this->start->toPeriod($this->end))
             ->keyBy(fn (Carbon $day): string => $day->toDateString())
             ->map(fn (): ComponentStatusEnum => $this->noDataStatus());
         $boundaries = collect([$this->start, $this->end, $component->created_at])
             ->merge($component->statusChanges->pluck('created_at'))
-            ->merge($component->incidents->flatMap(fn (Incident $incident): array => [
-                $incident->timestamp,
-                $this->incidentEnd($incident),
-            ]))
+            ->merge($outages->flatMap(fn (array $interval): array => [$interval['start'], $interval['end']]))
             ->merge($component->schedules->flatMap(fn (Schedule $schedule): array => [
                 $schedule->scheduled_at,
                 $schedule->completed_at ?? $this->end,
@@ -205,9 +208,9 @@ class SystemStatus extends ViewComponent
         $availableSeconds = 0.0;
         $operationalSeconds = 0.0;
 
-        $boundaries->sliding(2)->each(function (Collection $interval) use ($component, $days, &$availableSeconds, &$operationalSeconds): void {
+        $boundaries->sliding(2)->each(function (Collection $interval) use ($component, $days, $outages, &$availableSeconds, &$operationalSeconds): void {
             [$from, $to] = $interval->values();
-            $status = $this->statusAt($component, $from);
+            $status = $this->statusAt($component, $from, $outages);
 
             if ($status === null || $status === ComponentStatusEnum::unknown) {
                 return;
@@ -234,19 +237,21 @@ class SystemStatus extends ViewComponent
     }
 
     /**
-     * Collect the public events that explain each day's indicator.
+     * Collect the visible events that explain each day's indicator.
      *
      * @param  ComponentDays  $days
+     * @param  Outages  $outages
      * @return DayEvents
      */
-    private function events(Component $component, Collection $days): Collection
+    private function events(Component $component, Collection $days, Collection $outages): Collection
     {
-        return $days->map(function (ComponentStatusEnum $status, string $date) use ($component): array {
+        return $days->map(function (ComponentStatusEnum $status, string $date) use ($component, $outages): array {
             $start = Carbon::parse($date)->startOfDay();
             $end = $start->clone()->addDay();
 
-            $incidents = $component->incidents
-                ->filter(fn (Incident $incident): bool => $incident->timestamp->lt($end) && $this->incidentEnd($incident)->gt($start))
+            $incidents = $outages
+                ->filter(fn (array $interval): bool => $interval['start']->lt($end) && ($interval['end']?->gt($start) ?? true))
+                ->pluck('incident')
                 ->map(fn (Incident $incident): array => [
                     'label' => $incident->name,
                     'status' => $this->impactStatus($incident->pivot->component_status),
@@ -287,7 +292,8 @@ class SystemStatus extends ViewComponent
         return ComponentStatusEnum::tryFrom((int) $status) ?? ComponentStatusEnum::unknown;
     }
 
-    private function statusAt(Component $component, CarbonInterface $time): ?ComponentStatusEnum
+    /** @param Outages $outages */
+    private function statusAt(Component $component, CarbonInterface $time, Collection $outages): ?ComponentStatusEnum
     {
         if ($component->created_at === null || $time->lt($component->created_at)) {
             return null;
@@ -303,31 +309,55 @@ class SystemStatus extends ViewComponent
         } else {
             $baseline = $component->status;
         }
-        $incidentStatuses = $component->incidents
-            ->filter(fn (Incident $incident): bool => $incident->timestamp->lte($time) && $this->incidentEnd($incident)->gt($time))
-            ->pluck('pivot.component_status');
+        $incidentStatuses = $outages
+            ->filter(fn (array $interval): bool => $interval['start']->lte($time) && ($interval['end']?->gt($time) ?? true))
+            ->pluck('incident.pivot.component_status');
         $scheduleStatuses = $component->schedules
             ->filter(fn (Schedule $schedule): bool => $schedule->scheduled_at?->lte($time) === true && ($schedule->completed_at === null || $schedule->completed_at->gt($time)))
             ->pluck('pivot.component_status');
 
-        return $this->worstStatus(collect([$baseline])->merge($incidentStatuses)->merge($scheduleStatuses));
-    }
-
-    private function incidentEnd(Incident $incident): CarbonInterface
-    {
-        $fixedAt = $incident->updates
-            ->where('status', IncidentStatusEnum::fixed)
-            ->sortBy('created_at')
-            ->first()
-            ?->created_at;
-
-        if ($fixedAt !== null) {
-            return $fixedAt;
+        // Maintenance replaces the baseline, but a concurrent incident still takes precedence.
+        if ($scheduleStatuses->isNotEmpty()) {
+            $baseline = $this->worstStatus($scheduleStatuses) ?? ComponentStatusEnum::under_maintenance;
         }
 
-        return $incident->status === IncidentStatusEnum::fixed
-            ? ($incident->updated_at ?? $incident->created_at)
-            : $this->end;
+        return $this->worstStatus($incidentStatuses->push($baseline));
+    }
+
+    /**
+     * A fix closes one interval. Reopening starts another without counting the recovered gap.
+     *
+     * @return list<Outage>
+     */
+    private function incidentIntervals(Incident $incident): array
+    {
+        $intervals = [];
+        $start = $incident->timestamp;
+
+        foreach ($incident->updates as $update) {
+            if ($update->status !== IncidentStatusEnum::fixed) {
+                $start ??= $update->created_at;
+
+                continue;
+            }
+
+            if ($start !== null && $update->created_at !== null) {
+                $intervals[] = ['start' => $start, 'end' => $update->created_at, 'incident' => $incident];
+                $start = null;
+            }
+        }
+
+        // Only a transition can close or reopen an interval, never a later edit to the report.
+        $fixed = $incident->status === IncidentStatusEnum::fixed;
+        $transition = $incident->status_changed_at ?? $incident->created_at;
+        if (! $fixed) {
+            $start ??= $transition;
+        }
+        if ($start !== null) {
+            $intervals[] = ['start' => $start, 'end' => $fixed ? $transition : null, 'incident' => $incident];
+        }
+
+        return $intervals;
     }
 
     /**

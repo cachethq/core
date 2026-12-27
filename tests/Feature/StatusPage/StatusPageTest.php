@@ -237,6 +237,38 @@ it('renders duration-based uptime for the rolling 90-day system status', functio
         ->and($page)->toContain('Sep 20, 2026: Major outage');
 });
 
+it('keeps uptime unchanged when a resolved incident is edited', function (int $daysAgo, string $expected) {
+    $today = Carbon::parse('2026-09-30 12:00:00');
+    $this->travelTo($today);
+    app(AppSettings::class)->fill(['display_system_status' => true])->save();
+    $component = Component::factory()->create(['status' => ComponentStatusEnum::operational, 'created_at' => now()->subDays(10)]);
+    $this->travelTo($today->copy()->subDays($daysAgo));
+    $incident = Incident::factory()->create(['occurred_at' => now()]);
+    $incident->components()->attach($component, ['component_status' => ComponentStatusEnum::major_outage]);
+    $this->travelTo(now()->addDay());
+    $incident->update(['status' => IncidentStatusEnum::fixed]);
+
+    $this->travelTo($today);
+    $incident->update(['private_note' => 'Reviewed runbook']);
+
+    $this->get(route('cachet.status-page'))->assertOk()->assertSee($expected);
+})->with(['outside chart' => [180, '100.00% uptime'], 'inside chart' => [5, '90.00% uptime']]);
+
+it('counts only affected intervals when a fixed incident reopens', function () {
+    $this->travelTo(Carbon::parse('2026-09-30 12:00:00'));
+    $component = Component::factory()->create(['status' => ComponentStatusEnum::operational, 'created_at' => now()->subDays(10)]);
+    $incident = Incident::factory()->create(['occurred_at' => now()->subDays(5), 'status' => IncidentStatusEnum::investigating]);
+    $incident->components()->attach($component, ['component_status' => ComponentStatusEnum::major_outage]);
+    $incident->updates()->forceCreate(['status' => IncidentStatusEnum::fixed, 'created_at' => now()->subDays(4), 'message' => 'Resolved']);
+    $incident->updates()->forceCreate(['status' => null, 'created_at' => now()->subDays(3), 'message' => 'Postmortem']);
+    $incident->updates()->forceCreate(['status' => IncidentStatusEnum::investigating, 'created_at' => now()->subDays(2), 'message' => 'Reopened']);
+
+    $this->blade('<x-cachet::system-status />')
+        ->assertSee('aria-label="Major outage"', escape: false)
+        ->assertSee('70.00% uptime')
+        ->assertSeeInOrder(['Sep 25, 2026: Major outage', 'Sep 27, 2026: Operational', 'Sep 30, 2026: Major outage']);
+});
+
 it('shows a full 90 days of uptime with recovered outages after a demo reset', function () {
     $this->travelTo(Carbon::parse('2026-11-30 12:00:00'));
     $this->seed(DatabaseSeeder::class);
@@ -445,7 +477,7 @@ it('shows the worst component status of a system status group', function (bool $
     'group status hidden' => [false],
 ]);
 
-it('summarizes the statuses shown in the system status group', function (ComponentStatusEnum $status, Closure $setup) {
+it('summarizes the statuses shown in the system status group', function (ComponentStatusEnum $status, Closure $setup, ComponentStatusEnum $expected) {
     $settings = app(AppSettings::class);
     $settings->display_system_status = true;
     $settings->show_component_group_status = true;
@@ -458,7 +490,7 @@ it('summarizes the statuses shown in the system status group', function (Compone
     $page = str($this->get(route('cachet.status-page'))->assertOk()->getContent());
     $header = $page->after('data-component-group-id="'.$group->id.'"')->before('</button>');
     $row = $page->after('data-component-id="'.$component->id.'"')->before('</div>');
-    $icon = 'data-slot="status-icon" aria-label="'.$status->getLabel().'"';
+    $icon = 'data-slot="status-icon" aria-label="'.$expected->getLabel().'"';
 
     expect($row->toString())->toContain($icon)
         ->and($header->toString())->toContain($icon);
@@ -466,11 +498,11 @@ it('summarizes the statuses shown in the system status group', function (Compone
     'disabled component in major outage' => [ComponentStatusEnum::operational, fn (Component $component) => Component::factory()->disabled()->create([
         'component_group_id' => $component->component_group_id,
         'status' => ComponentStatusEnum::major_outage,
-    ])],
+    ]), ComponentStatusEnum::operational],
     'major outage during maintenance' => [ComponentStatusEnum::major_outage, fn (Component $component) => Schedule::factory()->published()->inProgress()->create()->components()->attach(
         $component,
         ['component_status' => ComponentStatusEnum::under_maintenance],
-    )],
+    ), ComponentStatusEnum::under_maintenance],
 ]);
 
 function systemStatusGroupPattern(ComponentGroup $group, bool $open): string

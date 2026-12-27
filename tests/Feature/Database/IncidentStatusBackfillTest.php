@@ -4,6 +4,20 @@ use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Models\Incident;
 use Illuminate\Support\Facades\DB;
 
+it('preserves legacy uptime estimates without reviving old fixed incidents on upgrade', function () {
+    $this->freezeSecond();
+    $recent = Incident::factory()->create(['status' => IncidentStatusEnum::fixed, 'created_at' => now()->subDays(5), 'updated_at' => now()->subDays(4)]);
+    $old = Incident::factory()->create(['status' => IncidentStatusEnum::fixed, 'created_at' => now()->subYear(), 'updated_at' => now()]);
+    $migration = require __DIR__.'/../../../database/migrations/2026_12_15_000001_add_status_changed_at_to_incidents.php';
+
+    $migration->down();
+    $migration->up();
+    $recent->refresh()->update(['private_note' => 'Reviewed']);
+
+    expect($recent->fresh()->status_changed_at)->toEqual(now()->subDays(4))
+        ->and($old->fresh()->status_changed_at)->toBeNull();
+});
+
 /**
  * Run the backfill over whatever rows are present.
  */
