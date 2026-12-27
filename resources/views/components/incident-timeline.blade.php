@@ -1,9 +1,15 @@
 {{ \Cachet\Facades\CachetView::renderHook(\Cachet\View\RenderHook::STATUS_PAGE_INCIDENT_TIMELINE_BEFORE) }}
-<section data-component="incident-timeline" class="flex flex-col gap-4">
-    <div data-slot="header" class="flex flex-col justify-between gap-3 md:flex-row md:items-center md:gap-0">
-        <h2 data-slot="title" class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-            {{ $recentIncidentsOnly ? __('cachet::incident.timeline.recent_incidents_header') : __('cachet::incident.timeline.past_incidents_header') }}
-        </h2>
+<section data-component="incident-timeline" class="flex flex-col gap-3">
+    <div data-slot="header" class="flex flex-col justify-between gap-3 md:flex-row md:flex-wrap md:items-center">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 md:justify-start">
+            <h2 data-slot="title" class="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                {{ $recentIncidentsOnly || $from === now()->toDateString() ? __('cachet::incident.timeline.recent_incidents_header') : __('cachet::incident.timeline.past_incidents_header') }}
+            </h2>
+            <a href="{{ route('cachet.status-page.history') }}" class="status-page-link">
+                <x-heroicon-m-clock class="size-4" aria-hidden="true" />
+                {{ __('cachet::history.title') }}
+            </a>
+        </div>
 
         <fieldset data-slot="filters" aria-label="{{ __('cachet::incident.timeline.date_range_label') }}" class="grid grid-cols-2 gap-3 text-sm text-zinc-500 dark:text-zinc-400">
             <label class="flex flex-col gap-1">
@@ -35,7 +41,7 @@
         </fieldset>
     </div>
 
-    <div data-slot="list" class="flex w-full flex-col gap-8">
+    <div data-slot="list" class="flex w-full flex-col gap-4">
         @if ($stickiedIncidents->isNotEmpty())
             <x-cachet::incident :date="$from" :incidents="$stickiedIncidents" :with-date="false" />
         @endif

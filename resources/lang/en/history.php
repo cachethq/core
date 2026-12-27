@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Incident history',
+    'description' => 'Browse incidents and completed maintenance.',
+    'back' => 'Back to history',
+    'filter_components' => 'Filter by component',
+    'match_any' => 'See events for any of the components you select.',
+    'search_components' => 'Search components',
+    'no_components' => 'No matching components.',
+    'loading' => 'Updating results…',
+    'result_count' => ':count event on this page|:count events on this page',
+    'affected' => 'Affected components: :components',
+    'reported_impact' => 'Reported impact: :impact',
+    'latest_update' => 'Latest update:',
+    'maintenance' => 'Maintenance',
+    'older' => 'Older events',
+    'newer' => 'Newer events',
+    'other_components' => 'Other components',
+    'apply' => 'Apply filters',
+    'done' => 'Done',
+    'clear' => 'Clear filters',
+    'empty' => 'No incidents or maintenance have been reported.',
+    'no_matches' => 'No matching incidents or maintenance.',
+];

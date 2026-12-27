@@ -12,7 +12,7 @@ class Timestamp extends Component
     /**
      * Create a new component instance.
      */
-    public function __construct(public readonly CarbonInterface $timestamp)
+    public function __construct(public readonly CarbonInterface $timestamp, public readonly bool $timeOnly = false)
     {
         //
     }
