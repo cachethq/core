@@ -41,3 +41,17 @@ it('switches between uptime charts without leaving another day open', function (
         ->assertVisible("[data-component-id='{$first->id}'] [data-slot=indicators] > :nth-last-child(2) button:focus")
         ->assertNoJavaScriptErrors();
 });
+
+it('keeps uptime and keyboard navigation in sync with the visible chart window', function () {
+    app(AppSettings::class)->fill(['display_system_status' => true])->save();
+    Component::factory()->create(['created_at' => now()->subYear()]);
+
+    visit(route('cachet.status-page'))
+        ->resize(639, 800)
+        ->keys('[data-slot="indicators"] > :last-child button', 'Home')
+        ->assertVisible('[role="tooltip"] time[datetime="'.today()->subDays(29)->toDateString().'"]')
+        ->resize(640, 800)
+        ->keys('button:focus', 'Home')
+        ->assertVisible('[role="tooltip"] time[datetime="'.today()->subDays(89)->toDateString().'"]')
+        ->assertScript('document.querySelector("[data-component=system-status-component]").innerText.includes("% uptime")');
+});

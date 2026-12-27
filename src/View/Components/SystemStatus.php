@@ -28,14 +28,19 @@ use Illuminate\View\View;
  * @phpstan-type DayEvents Collection<string, list<DayEvent>>
  * @phpstan-type Outage array{start: CarbonInterface, end: ?CarbonInterface, incident: Incident}
  * @phpstan-type Outages Collection<int, covariant Outage>
- * @phpstan-type ComponentRow array{model: Component, status: ComponentStatusEnum, days: ComponentDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
- * @phpstan-type GroupRow array{model: ComponentGroup, expanded: bool, components: Collection<int, covariant ComponentRow>, status: ComponentStatusEnum, days: StatusDays, events: DayEvents, uptime: float|null, available_seconds: float, operational_seconds: float}
+ * @phpstan-type Uptime array{uptime: float|null, available_seconds: float, operational_seconds: float}
+ * @phpstan-type ComponentRow array{model: Component, status: ComponentStatusEnum, days: ComponentDays, events: DayEvents, full: Uptime, compact: Uptime}
+ * @phpstan-type GroupRow array{model: ComponentGroup, expanded: bool, components: Collection<int, covariant ComponentRow>, status: ComponentStatusEnum, days: StatusDays, events: DayEvents, full: Uptime, compact: Uptime}
  */
 class SystemStatus extends ViewComponent
 {
     private const DAYS = 90;
 
+    private const COMPACT_DAYS = 30;
+
     private Carbon $start;
+
+    private Carbon $compactStart;
 
     private Carbon $end;
 
@@ -43,6 +48,7 @@ class SystemStatus extends ViewComponent
     {
         $this->end = now();
         $this->start = $this->end->clone()->subDays(self::DAYS - 1)->startOfDay();
+        $this->compactStart = $this->end->clone()->subDays(self::COMPACT_DAYS - 1)->startOfDay();
     }
 
     public function render(): View|Closure|string
@@ -54,6 +60,8 @@ class SystemStatus extends ViewComponent
 
         return view('cachet::components.system-status', [
             'from' => $this->start,
+            'compactFrom' => $this->compactStart,
+            'compactDays' => self::COMPACT_DAYS,
             'to' => $this->end,
             'groups' => $groups,
             'ungroupedComponents' => $ungroupedComponents,
@@ -93,7 +101,8 @@ class SystemStatus extends ViewComponent
                     'status' => $this->worstStatus($components->pluck('status')) ?? ComponentStatusEnum::unknown,
                     'days' => $this->aggregateDays($components),
                     'events' => $this->aggregateEvents($components),
-                    ...$this->aggregateUptime($components),
+                    'full' => $this->aggregateUptime($components->pluck('full')),
+                    'compact' => $this->aggregateUptime($components->pluck('compact')),
                 ];
 
                 return $row;
@@ -173,11 +182,8 @@ class SystemStatus extends ViewComponent
                 $row = [
                     'model' => $component,
                     'status' => $this->statusAt($component, $this->end, $outages) ?? ComponentStatusEnum::unknown,
-                    'days' => $uptime['days'],
                     'events' => $this->events($component, $uptime['days'], $outages),
-                    'uptime' => $uptime['uptime'],
-                    'available_seconds' => $uptime['available_seconds'],
-                    'operational_seconds' => $uptime['operational_seconds'],
+                    ...$uptime,
                 ];
 
                 return $row;
@@ -191,7 +197,7 @@ class SystemStatus extends ViewComponent
      * Calculate daily severity and exact uptime from every effective status interval.
      *
      * @param  Outages  $outages
-     * @return array{days: ComponentDays, uptime: float|null, available_seconds: float, operational_seconds: float}
+     * @return array{days: ComponentDays, full: Uptime, compact: Uptime}
      */
     private function uptime(Component $component, Collection $outages): array
     {
@@ -211,10 +217,9 @@ class SystemStatus extends ViewComponent
             ->unique(fn (CarbonInterface $boundary): string => $boundary->toISOString())
             ->sort()
             ->values();
-        $availableSeconds = 0.0;
-        $operationalSeconds = 0.0;
+        $intervals = collect();
 
-        $boundaries->sliding(2)->each(function (Collection $interval) use ($component, $days, $outages, &$availableSeconds, &$operationalSeconds): void {
+        $boundaries->sliding(2)->each(function (Collection $interval) use ($component, $days, $outages, $intervals): void {
             [$from, $to] = $interval->values();
             $status = $this->statusAt($component, $from, $outages);
 
@@ -223,17 +228,20 @@ class SystemStatus extends ViewComponent
             }
 
             $seconds = $from->diffInSeconds($to);
-            $availableSeconds += $seconds;
-            $operationalSeconds += $status === ComponentStatusEnum::operational ? $seconds : 0;
+            // Midnight is already an interval boundary, including the first compact day.
+            $intervals->push([
+                'from' => $from,
+                'available_seconds' => $seconds,
+                'operational_seconds' => $status === ComponentStatusEnum::operational ? $seconds : 0.0,
+            ]);
             $date = $from->toDateString();
             $days->put($date, $this->worstStatus(collect([$days->get($date), $status])));
         });
 
         return [
             'days' => $days,
-            'uptime' => $availableSeconds > 0 ? ($operationalSeconds / $availableSeconds) * 100 : null,
-            'available_seconds' => $availableSeconds,
-            'operational_seconds' => $operationalSeconds,
+            'full' => $this->aggregateUptime($intervals),
+            'compact' => $this->aggregateUptime($intervals->where('from', '>=', $this->compactStart)),
         ];
     }
 
@@ -422,13 +430,13 @@ class SystemStatus extends ViewComponent
     }
 
     /**
-     * @param  Collection<int, covariant ComponentRow>  $components
-     * @return array{uptime: float|null, available_seconds: float, operational_seconds: float}
+     * @param  Collection<int, covariant array{available_seconds: float, operational_seconds: float, ...}>  $durations
+     * @return Uptime
      */
-    private function aggregateUptime(Collection $components): array
+    private function aggregateUptime(Collection $durations): array
     {
-        $availableSeconds = $components->sum('available_seconds');
-        $operationalSeconds = $components->sum('operational_seconds');
+        $availableSeconds = $durations->sum('available_seconds');
+        $operationalSeconds = $durations->sum('operational_seconds');
 
         return [
             'uptime' => $availableSeconds > 0 ? ($operationalSeconds / $availableSeconds) * 100 : null,

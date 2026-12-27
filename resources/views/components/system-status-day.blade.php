@@ -4,6 +4,7 @@
     'status',
     'index',
     'last',
+    'compact',
     'events' => [],
 ])
 
@@ -16,7 +17,7 @@
 <span data-component="system-status-day"
       x-data="{ get tooltipOpen() { return shown === {{ $index }} } }"
       @pointerenter="if ($event.pointerType === 'mouse') show({{ $index }}, true)"
-      class="relative min-w-0">
+      @class(['relative min-w-0', 'max-sm:hidden' => ! $compact])>
     <button type="button" x-ref="anchor" tabindex="{{ $last ? 0 : -1 }}" :tabindex="current === {{ $index }} ? 0 : -1"
             @focus="if ($el.matches(':focus-visible')) select({{ $index }})" @click="select({{ $index }})"
             aria-label="{{ Carbon\Carbon::parse($date)->format('M j, Y') }}: {{ $label }}"

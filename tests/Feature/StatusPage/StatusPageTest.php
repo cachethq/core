@@ -271,7 +271,7 @@ it('renders status summary and incident timeline hooks', function () {
         ], escape: false);
 });
 
-it('renders duration-based uptime for the rolling 90-day system status', function () {
+it('calculates uptime for the 30-day and 90-day charts separately', function () {
     Carbon::setTestNow('2026-09-30 12:00:00');
 
     $settings = app(AppSettings::class);
@@ -302,6 +302,12 @@ it('renders duration-based uptime for the rolling 90-day system status', functio
         'updated_at' => now()->subDays(10)->addMinutes(10),
     ]));
 
+    // Only the last ten minutes of this window belong to the compact chart.
+    Schedule::factory()->create([
+        'scheduled_at' => '2026-08-31 23:00:00',
+        'completed_at' => '2026-09-01 00:10:00',
+    ])->components()->attach($component, ['component_status' => ComponentStatusEnum::under_maintenance]);
+
     $page = $this->get(route('cachet.status-page'))
         ->assertOk()
         ->assertSee('data-component="system-status"', escape: false)
@@ -311,14 +317,16 @@ it('renders duration-based uptime for the rolling 90-day system status', functio
         ->assertSee('Response <strong>API</strong> status.', escape: false)
         ->assertSee('data-slot="status-icon"', escape: false)
         ->assertSee('aria-label="Operational"', escape: false)
-        ->assertSee('99.99% uptime')
+        ->assertSee('99.94% uptime')
+        ->assertSee('99.95% uptime')
+        ->assertSee('Sep 1')
         ->assertSee('Jul 3')
         ->assertSee('Sep 30, 2026')
         ->assertSee('Status changed to Major outage.')
         ->assertSee('No incidents or maintenance reported.')
         ->getContent();
 
-    expect(substr_count($page, 'grid-template-columns: repeat(90'))->toBe(2)
+    expect(substr_count($page, 'data-component="system-status-day"'))->toBe(180)
         ->and($page)->toContain('Sep 20, 2026: Major outage');
 });
 
