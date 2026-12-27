@@ -46,7 +46,7 @@
                         </span>
                     </div>
                     <div data-slot="status" class="flex justify-start sm:justify-end">
-                        <x-cachet::badge :status="$incident->latestStatus" />
+                        <x-cachet::badge :status="$incident->latestStatus ?? IncidentStatusEnum::unknown" />
                     </div>
                 </div>
 
@@ -66,11 +66,11 @@
                     <div class="flex flex-col divide-y divide-zinc-900/10 px-4 dark:divide-white/15 sm:px-6">
                         @foreach ($incident->updates as $update)
                             <div @if($headingLevel === 1) id="update-{{ $update->getKey() }}" @endif data-component="incident-update" data-update-id="{{ $update->getKey() }}" class="relative py-5 sm:last:pb-6" x-data="{ timestamp: new Date(@js($update->created_at)) }">
-                                <x-cachet::incident-update-status :status="$update->status" />
+                                <x-cachet::incident-update-status :status="$update->status ?? IncidentStatusEnum::unknown" />
                                 @if ($headingLevel === 1)
-                                    <h2 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">{{ $update->status->getLabel() }}</h2>
+                                    <h2 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">{{ $update->status?->getLabel() ?? __('Update') }}</h2>
                                 @else
-                                    <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">{{ $update->status->getLabel() }}</h3>
+                                    <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">{{ $update->status?->getLabel() ?? __('Update') }}</h3>
                                 @endif
                                 <span class="text-xs text-zinc-500 dark:text-zinc-400">
                                     <x-cachet::timestamp :timestamp="$update->created_at" />

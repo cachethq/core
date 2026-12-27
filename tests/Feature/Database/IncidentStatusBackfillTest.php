@@ -1,8 +1,45 @@
 <?php
 
+use Cachet\Enums\ComponentStatusEnum;
 use Cachet\Enums\IncidentStatusEnum;
+use Cachet\Models\Component;
 use Cachet\Models\Incident;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+
+it('recovers missing statuses without extending outages or replacing explicit statuses', function () {
+    $this->freezeSecond();
+    $migration = require __DIR__.'/../../../database/migrations/2026_12_27_000001_require_incident_status.php';
+    $migration->down();
+
+    $reported = Incident::factory()->published()->create(['status' => null, 'updated_at' => now()->subDay()])->refresh();
+    $existing = Incident::factory()->create(['status' => IncidentStatusEnum::watching]);
+    $existing->updates()->create(['status' => IncidentStatusEnum::identified, 'message' => 'Earlier update.']);
+
+    $component = Component::factory()->create(['status' => ComponentStatusEnum::operational, 'created_at' => now()->subDays(10)]);
+    $resolved = Incident::factory()->create(['status' => null, 'created_at' => now()->subDays(5), 'occurred_at' => now()->subDays(5)]);
+    $resolved->components()->attach($component, ['component_status' => ComponentStatusEnum::major_outage->value]);
+    $resolved->updates()->forceCreate(['status' => IncidentStatusEnum::identified, 'message' => 'Found it.', 'created_at' => now()->subDays(4)]);
+    $resolved->updates()->forceCreate(['status' => IncidentStatusEnum::fixed, 'message' => 'Fixed.', 'created_at' => now()->subDays(4)]);
+    $resolved->updates()->forceCreate(['status' => null, 'message' => 'Postmortem.', 'created_at' => now()->subDays(3)]);
+
+    $this->get(route('cachet.status-page.incident', $reported))->assertOk()->assertSeeText('Reported');
+    $this->getJson('/status/api/incidents/'.$reported->id)->assertOk()->assertJsonPath('data.attributes.status.value', null);
+
+    $migration->up();
+
+    expect($reported->fresh())->status->toBe(IncidentStatusEnum::unknown)->updated_at->toEqual($reported->updated_at);
+    expect($existing->fresh()->status)->toBe(IncidentStatusEnum::watching);
+    expect($resolved->fresh()->status)->toBe(IncidentStatusEnum::fixed);
+    $this->blade('<x-cachet::system-status />')->assertSee('90.00% uptime');
+});
+
+it('rejects clearing an incident status', function () {
+    $incident = Incident::factory()->create();
+
+    expect(fn () => DB::table('incidents')->where('id', $incident->id)->update(['status' => null]))
+        ->toThrow(QueryException::class);
+});
 
 it('preserves legacy uptime estimates without reviving old fixed incidents on upgrade', function () {
     $this->freezeSecond();

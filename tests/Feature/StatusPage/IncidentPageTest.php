@@ -6,6 +6,15 @@ use Cachet\Models\Component;
 use Cachet\Models\Incident;
 use Workbench\App\User;
 
+it('shows notes without a status on the timeline and incident page', function () {
+    $incident = Incident::factory()->create();
+    $incident->updates()->create(['status' => null, 'message' => 'Next update in an hour.']);
+
+    foreach ([route('cachet.status-page'), route('cachet.status-page.incident', $incident)] as $url) {
+        $this->get($url)->assertOk()->assertSeeText('Next update in an hour.');
+    }
+});
+
 it('never exposes a public incident private note to status page or API viewers', function (bool $authenticated) {
     if ($authenticated) {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
