@@ -49,9 +49,9 @@ it('keeps uptime and keyboard navigation in sync with the visible chart window',
     visit(route('cachet.status-page'))
         ->resize(639, 800)
         ->keys('[data-slot="indicators"] > :last-child button', 'Home')
-        ->assertVisible('[role="tooltip"] time[datetime="'.today()->subDays(29)->toDateString().'"]')
+        ->assertVisible('button:focus[aria-label^="'.today()->subDays(29)->format('M j, Y').':"]')
         ->resize(640, 800)
         ->keys('button:focus', 'Home')
-        ->assertVisible('[role="tooltip"] time[datetime="'.today()->subDays(89)->toDateString().'"]')
+        ->assertVisible('button:focus[aria-label^="'.today()->subDays(89)->format('M j, Y').':"]')
         ->assertScript('document.querySelector("[data-component=system-status-component]").innerText.includes("% uptime")');
 });
