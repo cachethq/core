@@ -14,9 +14,16 @@ class SetAppLocale
         $user = $request->user();
 
         if ($user) {
-            app()->setLocale($user->preferredLocale() ?? $request->getPreferredLanguage(
-                array_keys(config('cachet.supported_locales'))
-            ));
+            // Symfony returns the first entry when no language matches. Reserve it for the instance default.
+            $locale = $user->preferredLocale() ?? $request->getPreferredLanguage([
+                '', ...array_keys(config('cachet.supported_locales')),
+            ]);
+
+            if (! $locale) {
+                return app(SetStatusPageLocale::class)->handle($request, $next);
+            }
+
+            app()->setLocale($locale);
         }
 
         return $next($request);
