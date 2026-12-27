@@ -73,8 +73,8 @@ return [
         ],
     ],
     'record_update' => [
-        'success_title' => 'Incident :name mis à jour',
-        'success_body' => 'Une nouvelle mise à jour d’incident a été enregistrée.',
+        'success_title' => 'Mise à jour enregistrée',
+        'success_body' => 'Vous avez publié une mise à jour concernant l’incident « :name ».',
         'form' => [
             'message_label' => 'Message',
             'status_label' => 'Statut',
