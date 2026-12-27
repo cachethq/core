@@ -6,6 +6,7 @@ use Cachet\Enums\ResourceOrderDirectionEnum;
 use Cachet\Enums\ResourceVisibilityEnum;
 use Cachet\Models\Component;
 use Cachet\Models\ComponentGroup;
+use Cachet\Models\Incident;
 
 function orderingGroup(ResourceOrderColumnEnum $column, ?ResourceOrderDirectionEnum $direction = ResourceOrderDirectionEnum::Asc): ComponentGroup
 {
@@ -14,49 +15,40 @@ function orderingGroup(ResourceOrderColumnEnum $column, ?ResourceOrderDirectionE
         ->create(['visible' => ResourceVisibilityEnum::guest]);
 }
 
-it('orders a group\'s components by name ascending', function () {
-    $group = orderingGroup(ResourceOrderColumnEnum::Name, ResourceOrderDirectionEnum::Asc);
+it('orders components by name in the configured direction', function (string $view, ResourceOrderDirectionEnum $direction, array $expected) {
+    $group = orderingGroup(ResourceOrderColumnEnum::Name, $direction);
 
-    Component::factory()->for($group, 'group')->create(['name' => 'CharlieSvc']);
-    Component::factory()->for($group, 'group')->create(['name' => 'AlphaSvc']);
-    Component::factory()->for($group, 'group')->create(['name' => 'BravoSvc']);
+    Component::factory()->for($group, 'group')->create(['name' => 'CharlieSvc', 'order' => 1]);
+    Component::factory()->for($group, 'group')->create(['name' => 'AlphaSvc', 'order' => 2]);
+    Component::factory()->for($group, 'group')->create(['name' => 'BravoSvc', 'order' => 3]);
 
-    $this->get(route('cachet.status-page'))
-        ->assertOk()
-        ->assertSeeInOrder(['AlphaSvc', 'BravoSvc', 'CharlieSvc']);
-});
+    $this->blade($view)->assertSeeTextInOrder($expected);
+})->with([
+    'list ascending' => ['<x-cachet::component-groups />', ResourceOrderDirectionEnum::Asc, ['AlphaSvc', 'BravoSvc', 'CharlieSvc']],
+    'charts descending' => ['<x-cachet::system-status />', ResourceOrderDirectionEnum::Desc, ['CharlieSvc', 'BravoSvc', 'AlphaSvc']],
+]);
 
-it('orders a group\'s components by name descending', function () {
-    $group = orderingGroup(ResourceOrderColumnEnum::Name, ResourceOrderDirectionEnum::Desc);
-
-    Component::factory()->for($group, 'group')->create(['name' => 'CharlieSvc']);
-    Component::factory()->for($group, 'group')->create(['name' => 'AlphaSvc']);
-    Component::factory()->for($group, 'group')->create(['name' => 'BravoSvc']);
-
-    $this->get(route('cachet.status-page'))
-        ->assertOk()
-        ->assertSeeInOrder(['CharlieSvc', 'BravoSvc', 'AlphaSvc']);
-});
-
-it('orders a group\'s components by status ascending', function () {
+it('orders components by the severity including incident impact', function (string $view) {
     $group = orderingGroup(ResourceOrderColumnEnum::Status, ResourceOrderDirectionEnum::Asc);
 
-    Component::factory()->for($group, 'group')->create(['name' => 'OutageSvc', 'status' => ComponentStatusEnum::major_outage]);
-    Component::factory()->for($group, 'group')->create(['name' => 'OkaySvc', 'status' => ComponentStatusEnum::operational]);
+    $affected = Component::factory()->for($group, 'group')->create(['name' => 'OutageSvc', 'status' => ComponentStatusEnum::operational]);
+    Component::factory()->for($group, 'group')->create(['name' => 'SlowSvc', 'status' => ComponentStatusEnum::performance_issues, 'order' => 1]);
+    Incident::factory()->create()->components()->attach($affected, ['component_status' => ComponentStatusEnum::major_outage->value]);
 
-    $this->get(route('cachet.status-page'))
-        ->assertOk()
-        ->assertSeeInOrder(['OkaySvc', 'OutageSvc']);
-});
+    $this->blade($view)->assertSeeTextInOrder(['SlowSvc', 'OutageSvc']);
+})->with(['<x-cachet::component-groups />', '<x-cachet::system-status />']);
 
-it('falls back to the manual order column when ordering manually', function () {
+it('preserves manual positions for groups with stale or missing sort settings', function (string $view) {
     $group = orderingGroup(ResourceOrderColumnEnum::Manual, null);
-
-    Component::factory()->for($group, 'group')->create(['name' => 'ThirdSvc', 'order' => 2]);
-    Component::factory()->for($group, 'group')->create(['name' => 'FirstSvc', 'order' => 0]);
+    ComponentGroup::whereKey($group)->update(['order_direction' => 'desc']);
     Component::factory()->for($group, 'group')->create(['name' => 'SecondSvc', 'order' => 1]);
+    Component::factory()->for($group, 'group')->create(['name' => 'FirstSvc', 'order' => 0]);
 
-    $this->get(route('cachet.status-page'))
-        ->assertOk()
-        ->assertSeeInOrder(['FirstSvc', 'SecondSvc', 'ThirdSvc']);
-});
+    $unset = ComponentGroup::factory()->create(['order_column' => null]);
+    Component::factory()->for($unset, 'group')->create(['name' => 'OutageSvc', 'order' => 0, 'status' => ComponentStatusEnum::major_outage]);
+    Component::factory()->for($unset, 'group')->create(['name' => 'OkaySvc', 'order' => 1, 'status' => ComponentStatusEnum::operational]);
+
+    $this->blade($view)
+        ->assertSeeTextInOrder(['FirstSvc', 'SecondSvc'])
+        ->assertSeeTextInOrder(['OutageSvc', 'OkaySvc']);
+})->with(['<x-cachet::component-groups />', '<x-cachet::system-status />']);

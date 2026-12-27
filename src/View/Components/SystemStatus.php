@@ -6,6 +6,7 @@ use Cachet\Cachet;
 use Cachet\Enums\ComponentGroupVisibilityEnum;
 use Cachet\Enums\ComponentStatusEnum;
 use Cachet\Enums\IncidentStatusEnum;
+use Cachet\Enums\ResourceOrderColumnEnum;
 use Cachet\Models\Component;
 use Cachet\Models\ComponentGroup;
 use Cachet\Models\ComponentStatusChange;
@@ -77,7 +78,12 @@ class SystemStatus extends ViewComponent
             ->map(function (ComponentGroup $group) use ($componentsWithActiveIncidents): array {
                 $components = $this->components(
                     $group->components()->enabled()->orderBy('order')
-                );
+                )->sortBy(
+                    fn (array $row) => $group->order_column === ResourceOrderColumnEnum::Status
+                        ? $row['status']->severity()
+                        : $row['model']->orderableBy($group),
+                    descending: $group->effectiveOrderDirection()?->descending() ?? false,
+                )->values();
 
                 /** @var GroupRow $row */
                 $row = [

@@ -480,6 +480,11 @@ it('can update a component group order column and direction', function () {
         'order_column' => ResourceOrderColumnEnum::LastUpdated->value,
         'order_direction' => ResourceOrderDirectionEnum::Desc->value,
     ]);
+
+    putJson('/status/api/component-groups/'.$componentGroup->id, ['order_column' => 'manual'])
+        ->assertOk()
+        ->assertJsonPath('data.attributes.order_column', 'manual')
+        ->assertJsonPath('data.attributes.order_direction', null);
 });
 
 it('can update an unrelated attribute without supplying an order direction', function () {

@@ -45,7 +45,7 @@ class ComponentGroups extends ViewComponent
             ->map(function (ComponentGroup $group) {
                 $group->setRelation('components', $group->components->sortBy(
                     fn (Component $component) => $component->orderableBy($group),
-                    descending: $group->order_direction?->descending() ?? false,
+                    descending: $group->effectiveOrderDirection()?->descending() ?? false,
                 )->values());
 
                 return $group;

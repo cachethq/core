@@ -406,8 +406,8 @@ class Component extends Model implements Metable
             ResourceOrderColumnEnum::Id => $this->id,
             ResourceOrderColumnEnum::LastUpdated => $this->updated_at,
             ResourceOrderColumnEnum::Name => $this->name,
-            ResourceOrderColumnEnum::Manual => $this->order,
-            default => $this->latest_status->severity(),
+            ResourceOrderColumnEnum::Manual, null => $this->order,
+            ResourceOrderColumnEnum::Status => $this->latest_status->severity(),
         };
     }
 
