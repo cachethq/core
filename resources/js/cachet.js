@@ -4,6 +4,7 @@ import Anchor from '@alpinejs/anchor'
 import Collapse from '@alpinejs/collapse'
 import Focus from '@alpinejs/focus'
 import Ui from '@alpinejs/ui'
+import './tooltips'
 
 Alpine.plugin(Anchor)
 Alpine.plugin(Collapse)

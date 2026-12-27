@@ -100,7 +100,22 @@
   @apply inline-flex min-h-10 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold text-zinc-700 ring-1 ring-inset ring-zinc-900/15 transition hover:bg-zinc-900/5 dark:text-zinc-200 dark:ring-white/20 dark:hover:bg-white/10;
 }
 
+@utility status-tooltip {
+  @apply rounded-md bg-(--status-tooltip-bg) px-2 py-1 text-xs font-medium text-(--status-tooltip-fg) shadow-lg wrap-anywhere;
+  max-width: min(24rem, calc(100vw - 2rem));
+}
+
 @layer components {
+  html {
+    --status-tooltip-bg: #18181b;
+    --status-tooltip-fg: #fff;
+
+    @variant dark {
+      --status-tooltip-bg: #f4f4f5;
+      --status-tooltip-fg: #18181b;
+    }
+  }
+
   .status-header {
     @apply cachet-navigation-surface;
     border-bottom: 1px solid var(--cachet-navigation-divider);

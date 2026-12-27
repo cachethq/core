@@ -1,19 +1,13 @@
 <span data-component="timestamp"
-      x-data="{ tooltipOpen: false, timestamp: new Date(@js($timestamp)) }"
-      @mouseenter="tooltipOpen = true"
-      @mouseleave="tooltipOpen = false"
-      @focusin="tooltipOpen = true"
-      @focusout="tooltipOpen = false"
+      x-data="statusTooltip" x-bind="trigger" x-id="['timestamp-tip']"
       class="relative inline-flex">
-    <time data-slot="value" x-ref="anchor" datetime="{{ $timestamp->toW3cString() }}" x-text="timestamp.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: 'numeric', timeZoneName: 'short'@if($appSettings->timezone !== '-'), timeZone: '{{ $appSettings->timezone }}'@endif })"></time>
+    <time data-slot="value" x-ref="anchor" tabindex="0" :aria-describedby="$id('timestamp-tip')" datetime="{{ $timestamp->toW3cString() }}" x-text="new Date(@js($timestamp)).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: 'numeric', timeZoneName: 'short'@if($appSettings->timezone !== '-'), timeZone: '{{ $appSettings->timezone }}'@endif })"></time>
 
-    <div data-slot="tooltip"
-         x-show="tooltipOpen"
-         x-cloak
-         x-transition.opacity
-         x-anchor.top.offset.8="$refs.anchor"
-         class="pointer-events-none z-10 w-max max-w-sm rounded-md bg-zinc-900 px-3 py-2 text-xs font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
-        {{ $timestamp->diffForHumans() }}
-        <span class="block">{{ $timestamp->avoidMutation()->utc()->format('Y-m-d H:i') }} UTC</span>
-    </div>
+    <template x-teleport="body">
+        <span data-slot="tooltip" role="tooltip" :id="$id('timestamp-tip')" x-show="shown" x-cloak
+              x-anchor.bottom.offset.8="$refs.anchor" class="status-tooltip pointer-events-none z-30 w-max">
+            {{ $timestamp->diffForHumans() }}
+            <span class="block">{{ $timestamp->avoidMutation()->utc()->format('Y-m-d H:i') }} UTC</span>
+        </span>
+    </template>
 </span>

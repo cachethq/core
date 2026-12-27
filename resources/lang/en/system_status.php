@@ -4,6 +4,7 @@ return [
     'title' => 'System status',
     'component_count' => ':count component|:count components',
     'uptime' => ':uptime% uptime',
+    'chart_label' => ':component uptime by day',
     'no_data' => 'No data',
     'no_data_description' => 'No uptime data is available for this day.',
     'no_activity' => 'No incidents or maintenance reported.',

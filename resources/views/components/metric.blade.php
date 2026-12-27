@@ -24,10 +24,11 @@
                             <button type="button" x-ref="anchor" x-popover:button aria-label="{{ __('cachet::metric.description_label', ['metric' => $metric->name]) }}" class="flex size-10 items-center justify-center rounded-full text-zinc-400 transition hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-200">
                                 <x-heroicon-o-information-circle class="size-4" />
                             </button>
-                            <div x-popover:panel x-cloak x-transition.opacity x-anchor.right.offset.8="$refs.anchor" class="z-10 max-w-xs rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
-                                <span class="pointer-events-none absolute -left-1 top-2 size-2 rotate-45 bg-zinc-900 dark:bg-zinc-100" aria-hidden="true"></span>
-                                <p class="relative">{{ $metric->description }}</p>
-                            </div>
+                            <template x-teleport="body">
+                                <div x-popover:panel x-cloak x-transition.opacity x-anchor.top.offset.8="$refs.anchor" class="status-tooltip z-30 w-max">
+                                    {{ $metric->description }}
+                                </div>
+                            </template>
                         </div>
                     @endif
                 </div>

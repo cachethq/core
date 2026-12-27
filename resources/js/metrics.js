@@ -45,6 +45,13 @@ function getThemeColors() {
     }
 }
 
+// Canvas tooltips use the same colors as the public HTML tooltips.
+function getTooltipColors() {
+    const color = getCssVar('--status-tooltip-fg')
+
+    return { backgroundColor: getCssVar('--status-tooltip-bg'), titleColor: color, bodyColor: color }
+}
+
 function getTimeUnit(period, metricView) {
     if (period === metricView.last_hour) return 'minute'
     if (period === metricView.today) return 'hour'
@@ -93,16 +100,12 @@ window.cachetMetricChart = function () {
             plugins: {
                 legend: { display: false },
                 tooltip: {
-                    backgroundColor: 'rgba(24, 24, 27, 0.95)',
-                    titleColor: '#fafafa',
-                    bodyColor: '#fafafa',
-                    borderColor: 'rgba(255, 255, 255, 0.08)',
-                    borderWidth: 1,
-                    padding: 10,
+                    ...getTooltipColors(),
+                    padding: { x: 8, y: 4 },
                     cornerRadius: 6,
                     displayColors: false,
-                    titleFont: { weight: '500', size: 11 },
-                    bodyFont: { weight: '600', size: 12 },
+                    titleFont: { weight: '500', size: 12 },
+                    bodyFont: { weight: '500', size: 12 },
                 },
             },
             scales: {
@@ -135,6 +138,7 @@ window.cachetMetricChart = function () {
         chart.options.scales.x.ticks.color = themeColors.mutedColor
         chart.options.scales.y.ticks.color = themeColors.mutedColor
         chart.options.scales.y.grid.color = themeColors.gridColor
+        Object.assign(chart.options.plugins.tooltip, getTooltipColors())
         chart.update()
     }
 
