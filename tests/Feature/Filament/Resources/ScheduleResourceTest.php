@@ -34,12 +34,14 @@ it('records a schedule update from the edit page header action', function () {
 });
 
 it('sorts schedules by their computed status', function () {
+    $this->travelTo(now()->addDay()->startOfSecond());
+
     $complete = Schedule::factory()->create([
         'scheduled_at' => now()->subHours(2),
-        'completed_at' => now()->subHour(),
+        'completed_at' => now(),
     ]);
     $inProgress = Schedule::factory()->create([
-        'scheduled_at' => now()->subHour(),
+        'scheduled_at' => now(),
         'completed_at' => null,
     ]);
     $upcoming = Schedule::factory()->create([

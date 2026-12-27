@@ -124,14 +124,15 @@ class ScheduleResource extends Resource
                 TextColumn::make('status')
                     ->label(__('cachet::schedule.list.headers.status'))
                     ->badge()
-                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderByRaw(
-                        "case when scheduled_at > current_timestamp then ? when completed_at is null or completed_at >= current_timestamp then ? else ? end {$direction}",
-                        [
-                            ScheduleStatusEnum::upcoming->value,
-                            ScheduleStatusEnum::in_progress->value,
-                            ScheduleStatusEnum::complete->value,
-                        ],
-                    )),
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        // Sort against the same application clock as the status badges.
+                        $now = now();
+
+                        return $query->orderByRaw(
+                            "case when scheduled_at > ? then ? when completed_at is null or completed_at > ? then ? else ? end {$direction}",
+                            [$now, ScheduleStatusEnum::upcoming->value, $now, ScheduleStatusEnum::in_progress->value, ScheduleStatusEnum::complete->value],
+                        );
+                    }),
                 TextColumn::make('scheduled_at')
                     ->label(__('cachet::schedule.list.headers.scheduled_at'))
                     ->dateTime()

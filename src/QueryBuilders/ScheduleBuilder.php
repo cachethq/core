@@ -28,7 +28,7 @@ class ScheduleBuilder extends Builder
     public function incomplete(): self
     {
         $this->where(function (ScheduleBuilder $query) {
-            $query->where('completed_at', '>=', Carbon::now())
+            $query->where('completed_at', '>', Carbon::now())
                 ->orWhereNull('completed_at');
         });
 
@@ -40,11 +40,7 @@ class ScheduleBuilder extends Builder
      */
     public function inProgress(): self
     {
-        $this->where('scheduled_at', '<=', Carbon::now())
-            ->where(function (ScheduleBuilder $query) {
-                $query->where('completed_at', '>=', Carbon::now())
-                    ->orWhereNull('completed_at');
-            });
+        $this->where('scheduled_at', '<=', Carbon::now())->incomplete();
 
         return $this;
     }
@@ -54,7 +50,7 @@ class ScheduleBuilder extends Builder
      */
     public function inTheFuture(): self
     {
-        $this->where('scheduled_at', '>=', Carbon::now());
+        $this->where('scheduled_at', '>', Carbon::now());
 
         return $this;
     }
