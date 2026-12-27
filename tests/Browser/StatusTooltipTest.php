@@ -4,6 +4,18 @@ use Cachet\Models\Component;
 use Cachet\Models\Schedule;
 use Cachet\Settings\AppSettings;
 
+it('keeps component descriptions reachable beside long names on narrow screens', function () {
+    app(AppSettings::class)->fill(['display_system_status' => false, 'show_component_tags' => true])->save();
+    $component = Component::factory()->create(['name' => 'European Union production services – Frankfurt API', 'description' => 'Frankfurt region']);
+    $component->syncTags(['Production']);
+
+    visit(route('cachet.status-page'))
+        ->resize(320, 800)
+        ->assertScript('document.querySelector("[data-slot=description] button").getBoundingClientRect().right <= innerWidth')
+        ->click('[data-slot="description"] button')
+        ->assertSee('Frankfurt region');
+});
+
 it('keeps the schedule timestamp tooltip inside the viewport and dismisses it without moving focus', function () {
     Schedule::factory()->published()->inTheFuture()->create();
     $time = '[data-component="schedule"] time';
