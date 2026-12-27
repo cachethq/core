@@ -134,11 +134,13 @@
       --status-tooltip-fg: #18181b;
       --status-card-background: color-mix(in oklch, var(--accent-background) 95%, white);
       --status-heading: var(--color-zinc-100);
+      --status-body: var(--color-zinc-300);
       --status-muted: var(--color-zinc-400);
 
       &[data-cachet-palette] {
         --status-card-background: #1c2536;
         --status-heading: #f8fafc;
+        --status-body: #c1c9d6;
         --status-muted: #abb7ca;
       }
     }
@@ -218,6 +220,16 @@
     }
 
     [data-slot='indicator'] { color: var(--summary-tone); }
+  }
+
+  .status-summary.status-combined {
+    overflow: visible;
+    @apply text-zinc-600 dark:text-(--status-body);
+
+    [data-slot='status'] { border-radius: 7px 7px 0 0; }
+    [data-state='unknown'] { background: var(--status-neutral); }
+    [data-state='investigating'], [data-state='identified'] { background: var(--status-issue); }
+    [data-state='maintenance'], [data-state='watching'] { background: var(--status-progress); }
   }
 
   .status-overview .status-components {

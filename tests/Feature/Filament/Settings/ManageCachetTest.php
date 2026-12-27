@@ -49,14 +49,36 @@ it('saves the component group status visibility setting', function () {
 });
 
 it('saves the system status display setting', function () {
-    expect(app(AppSettings::class)->display_system_status)->toBeFalse();
+    expect(app(AppSettings::class))->display_system_status->toBeTrue()->active_incidents_only->toBeTrue();
 
     livewire(ManageCachet::class)
-        ->fillForm(['display_system_status' => true])
+        ->assertFormFieldIsHidden('incident_days')
+        ->fillForm(['active_incidents_only' => '0'])
+        ->assertFormFieldIsVisible('incident_days')
+        ->fillForm(['incident_days' => 42])
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect(app(AppSettings::class)->refresh()->display_system_status)->toBeTrue();
+    expect(app(AppSettings::class)->refresh()->active_incidents_only)->toBeFalse();
+
+    livewire(ManageCachet::class)
+        ->assertFormFieldIsVisible('active_incidents_only')
+        ->fillForm(['active_incidents_only' => '1'])
+        ->assertFormFieldIsHidden('incident_days')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    livewire(ManageCachet::class)
+        ->fillForm(['display_system_status' => false])
+        ->assertFormFieldIsHidden('active_incidents_only')
+        ->assertFormFieldIsVisible('incident_days')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(app(AppSettings::class)->refresh())
+        ->display_system_status->toBeFalse()
+        ->active_incidents_only->toBeTrue()
+        ->incident_days->toBe(42);
 });
 
 it('saves the status page title and about visibility settings', function () {

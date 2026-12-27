@@ -26,6 +26,8 @@ class AppSettings extends Settings
 
     public bool $only_disrupted_days = false;
 
+    public bool $active_incidents_only = false;
+
     public int $incident_days = 7;
 
     public ?int $refresh_rate;
