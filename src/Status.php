@@ -101,7 +101,7 @@ class Status
     }
 
     /**
-     * Get the most recent update timestamp across visible components and incidents.
+     * Get the latest change to a visible component, incident or maintenance notice.
      *
      * Linking a component to an incident does not touch the component itself, so
      * incidents and their updates are considered too. Otherwise the status page
@@ -116,6 +116,12 @@ class Status
                 ->value('updated_at'),
             Incident::query()
                 ->viewableBy($this->viewerAuthenticated ?? false)
+                ->latest('updated_at')
+                ->value('updated_at'),
+            Schedule::query()->published()->latest('updated_at')->value('updated_at'),
+            Update::query()
+                ->where('updateable_type', (new Schedule)->getMorphClass())
+                ->whereIn('updateable_id', Schedule::query()->published()->select('id'))
                 ->latest('updated_at')
                 ->value('updated_at'),
             Update::query()
