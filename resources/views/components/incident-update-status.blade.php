@@ -6,7 +6,7 @@
         ),
     ]),
 ])->merge(['title' => $title]) }}>
-    <div data-slot="indicator" class="absolute -left-[59px] top-5 hidden h-7 w-7 items-center justify-center rounded-full bg-custom-200 text-custom-700 shadow-sm ring-1 ring-custom-400/30 isolate dark:bg-custom-200/80 dark:ring-custom-400/20 lg:flex">
+    <div data-slot="indicator" class="absolute -left-[51px] top-3 hidden h-7 w-7 items-center justify-center rounded-full bg-custom-200 text-custom-700 shadow-sm ring-1 ring-custom-400/30 isolate dark:bg-custom-200/80 dark:ring-custom-400/20 lg:flex">
         @svg($icon, 'size-5')
     </div>
 </div>

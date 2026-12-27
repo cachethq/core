@@ -5,12 +5,13 @@
     'schedules' => [],
     'withDate' => true,
     'headingLevel' => 3,
+    'showAffectedComponents' => true,
 ])
 
 {{ \Cachet\Facades\CachetView::renderHook(\Cachet\View\RenderHook::STATUS_PAGE_INCIDENTS_BEFORE) }}
-<div data-component="incident-day" data-date="{{ $date }}" @class(['relative flex flex-col', 'gap-5' => count($incidents) > 0 || count($schedules) > 0, 'gap-2' => count($incidents) === 0 && count($schedules) === 0]) x-data>
+<div data-component="incident-day" data-date="{{ $date }}" class="relative flex flex-col gap-2" x-data>
     @if($withDate)
-        <h3 data-slot="date" class="border-b border-zinc-900/10 pb-2 text-base font-semibold tracking-tight text-zinc-800 dark:border-white/15 dark:text-zinc-200">
+        <h3 data-slot="date" class="text-sm font-semibold text-zinc-600 dark:text-zinc-400">
             <time datetime="{{ $date }}" x-text="new Date(@js($date.'T00:00:00')).toLocaleDateString(undefined, { dateStyle: 'medium' })"></time>
         </h3>
     @endif
@@ -19,17 +20,21 @@
         <article data-component="incident"
              data-incident-id="{{ $incident->getKey() }}"
              x-data="{ timestamp: new Date(@js($incident->timestamp)) }"
-             class="status-card group relative">
-            <div data-slot="header" class="flex flex-col gap-2 border-b border-zinc-900/10 p-4 dark:border-white/15 sm:p-6">
-                <div class="flex flex-col-reverse items-start justify-between gap-3 sm:flex-row sm:items-center">
-                    <div class="flex flex-1 flex-col gap-1">
+             @class(['group relative', 'flex flex-col gap-4' => $headingLevel === 1, 'status-card' => $headingLevel !== 1])>
+            <div data-slot="header" @class([
+                'flex flex-col gap-2 px-4 py-3',
+                'status-card' => $headingLevel === 1,
+                'border-b border-zinc-900/5 dark:border-white/10' => $headingLevel !== 1,
+            ])>
+                <div class="flex flex-col-reverse items-start justify-between gap-2 sm:flex-row sm:gap-4">
+                    <div class="flex min-w-0 flex-1 flex-col gap-1">
                         <div class="flex items-center gap-2">
                             @if ($headingLevel === 1)
-                                <h1 data-slot="title" class="max-w-full break-words text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-2xl">
+                                <h1 data-slot="title" class="min-w-0 wrap-anywhere text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                                     {{ $incident->name }}
                                 </h1>
                             @else
-                                <h3 data-slot="title" class="max-w-full break-words text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-lg">
+                                <h3 data-slot="title" class="min-w-0 wrap-anywhere text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                                     <a href="{{ route('cachet.status-page.incident', $incident) }}" class="transition hover:text-accent-content">{{ $incident->name }}</a>
                                 </h3>
                             @endif
@@ -45,51 +50,47 @@
                             <x-cachet::timestamp :timestamp="$incident->timestamp" />
                         </span>
                     </div>
-                    <div data-slot="status" class="flex justify-start sm:justify-end">
+                    <div data-slot="status" class="flex shrink-0">
                         <x-cachet::badge :status="$incident->latestStatus ?? IncidentStatusEnum::unknown" />
                     </div>
                 </div>
 
-                @if ($incident->components->isNotEmpty())
+                @if ($showAffectedComponents && $incident->components->isNotEmpty())
                     <div data-slot="affected-components" class="text-xs text-zinc-500 dark:text-zinc-400">
                         {{ __('Affected Components') }}: {{ $incident->components->pluck('name')->join(', ', ' and ') }}
                     </div>
                 @endif
             </div>
 
-            <div data-slot="updates" class="relative">
-                    <div class="pointer-events-none absolute inset-y-0 -left-9 hidden lg:block" aria-hidden="true">
-                        <div class="ml-3.5 h-full border-l-2 border-dashed border-zinc-200 dark:border-zinc-700"></div>
-                        <div class="absolute inset-x-0 top-0 h-24 w-full bg-linear-to-t from-transparent to-accent-background"></div>
-                        <div class="absolute inset-x-0 bottom-0 h-24 w-full bg-linear-to-b from-transparent to-accent-background"></div>
-                    </div>
-                    <div class="flex flex-col divide-y divide-zinc-900/10 px-4 dark:divide-white/15 sm:px-6">
+            <div data-slot="updates" @class(['relative', 'status-card' => $headingLevel === 1])>
+                    @if ($headingLevel === 1)
+                        <h2 class="px-4 pt-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ __('cachet::cachet.updates') }}</h2>
+                    @endif
+                    <div class="flex flex-col divide-y divide-zinc-900/5 px-4 dark:divide-white/10">
                         @foreach ($incident->updates as $update)
-                            <div @if($headingLevel === 1) id="update-{{ $update->getKey() }}" @endif data-component="incident-update" data-update-id="{{ $update->getKey() }}" class="relative py-5 sm:last:pb-6" x-data="{ timestamp: new Date(@js($update->created_at)) }">
-                                <x-cachet::incident-update-status :status="$update->status ?? IncidentStatusEnum::unknown" />
-                                @if ($headingLevel === 1)
-                                    <h2 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">{{ $update->status?->getLabel() ?? __('Update') }}</h2>
-                                @else
-                                    <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">{{ $update->status?->getLabel() ?? __('Update') }}</h3>
-                                @endif
-                                <span class="text-xs text-zinc-500 dark:text-zinc-400">
-                                    <x-cachet::timestamp :timestamp="$update->created_at" />
-                                </span>
-                                <div data-slot="message" class="prose-sm md:prose prose-zinc dark:prose-invert prose-a:text-accent-content prose-a:underline prose-p:leading-normal mt-2">{!! $update->formattedMessage() !!}</div>
+                            @php($updateStatus = $update->status ?? IncidentStatusEnum::unknown)
+                            <div @if($headingLevel === 1) id="update-{{ $update->getKey() }}" @endif data-component="incident-update" data-update-id="{{ $update->getKey() }}" class="relative py-3" x-data="{ timestamp: new Date(@js($update->created_at)) }">
+                                {{-- The segment continues the color of the marker directly above it. --}}
+                                <span data-slot="timeline-rail" aria-hidden="true" class="pointer-events-none absolute top-[26px] -left-[38px] hidden h-full border-l-2 border-dotted border-custom-600/60 lg:block dark:border-custom-400/60"
+                                      style="{{ Illuminate\Support\Arr::toCssStyles(\Filament\Support\get_color_css_variables($updateStatus->getColor(), shades: [400, 600])) }}"></span>
+                                <x-cachet::incident-update-status :status="$updateStatus" />
+                                <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{{ $update->status?->getLabel() ?? __('Update') }}</h3>
+                                <x-cachet::update-timestamp :timestamp="$update->created_at"
+                                    :previous="$headingLevel === 1 ? ($incident->updates->get($loop->index + 1)?->created_at ?? $incident->timestamp) : null" />
+                                <div data-slot="message" class="prose prose-sm prose-zinc mt-1 max-w-none wrap-anywhere dark:prose-invert prose-a:text-accent-content prose-a:underline prose-p:leading-normal">{!! $update->formattedMessage() !!}</div>
                             </div>
                         @endforeach
-                        <div @if($headingLevel === 1) id="reported" @endif data-component="incident-update" data-update-id="reported" class="relative py-5 sm:last:pb-6" x-data="{ timestamp: new Date(@js($incident->timestamp)) }">
-                            @php($reportStatus = $incident->updates->isEmpty() ? $incident->status : null)
+                        <div @if($headingLevel === 1) id="reported" @endif data-component="incident-update" data-update-id="reported" class="relative py-3" x-data="{ timestamp: new Date(@js($incident->timestamp)) }">
+                            {{-- Notes alone do not change the reported status. --}}
+                            @php($reportStatus = $incident->updates->isEmpty() || (! $incident->status_changed_at && $incident->updates->whereNotNull('status')->isEmpty()) ? $incident->status : null)
+                            <span data-slot="timeline-rail" aria-hidden="true" class="pointer-events-none absolute top-[26px] bottom-0 -left-[38px] hidden max-h-24 border-l-2 border-dotted border-custom-600/60 mask-b-from-0% lg:block dark:border-custom-400/60"
+                                  style="{{ Illuminate\Support\Arr::toCssStyles(\Filament\Support\get_color_css_variables(($reportStatus ?? IncidentStatusEnum::unknown)->getColor(), shades: [400, 600])) }}"></span>
                             <x-cachet::incident-update-status :status="$reportStatus ?? IncidentStatusEnum::unknown" />
-                            @if ($headingLevel === 1)
-                                <h2 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">{{ $reportStatus?->getLabel() ?? __('Reported') }}</h2>
-                            @else
-                                <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">{{ $reportStatus?->getLabel() ?? __('Reported') }}</h3>
-                            @endif
-                            <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                            <h3 class="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{{ $reportStatus?->getLabel() ?? __('Reported') }}</h3>
+                            <span class="block text-xs text-zinc-500 dark:text-zinc-400">
                                 <x-cachet::timestamp :timestamp="$incident->timestamp" />
                             </span>
-                            <div data-slot="message" class="prose-sm md:prose prose-zinc dark:prose-invert prose-a:text-accent-content prose-a:underline prose-p:leading-normal mt-2">{!! $incident->formattedMessage() !!}</div>
+                            <div data-slot="message" class="prose prose-sm prose-zinc mt-1 max-w-none wrap-anywhere dark:prose-invert prose-a:text-accent-content prose-a:underline prose-p:leading-normal">{!! $incident->formattedMessage() !!}</div>
                         </div>
                     </div>
                 </div>
@@ -102,20 +103,20 @@
              x-data="{ timestamp: new Date(@js($schedule->completed_at)) }"
              class="status-card group relative">
             <div data-slot="header" @class([
-                'flex flex-col gap-2 p-4 sm:p-6',
-                'border-b border-zinc-900/10 dark:border-white/15' => $schedule->updates->isNotEmpty(),
+                'flex flex-col gap-2 px-4 py-3',
+                'border-b border-zinc-900/5 dark:border-white/10' => $schedule->updates->isNotEmpty(),
             ])>
 
-                <div class="flex flex-col-reverse items-start justify-between gap-3 sm:flex-row sm:items-center">
-                    <div class="flex flex-1 flex-col gap-1">
-                        <h3 data-slot="title" class="max-w-full break-words text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-lg">
+                <div class="flex flex-col-reverse items-start justify-between gap-2 sm:flex-row sm:gap-4">
+                    <div class="flex min-w-0 flex-1 flex-col gap-1">
+                        <h3 data-slot="title" class="wrap-anywhere text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                             {{ $schedule->name }}
                         </h3>
                         <span data-slot="timestamp" class="text-xs text-zinc-500 dark:text-zinc-400">
                             <x-cachet::timestamp :timestamp="$schedule->completed_at" />
                         </span>
                     </div>
-                    <div data-slot="status" class="flex justify-start sm:justify-end">
+                    <div data-slot="status" class="flex shrink-0">
                         <x-cachet::badge :status="$schedule->status" />
                     </div>
                 </div>
@@ -127,18 +128,18 @@
                 @endif
 
                 @if ($schedule->updates->isEmpty() && $schedule->formattedMessage())
-                    <div data-slot="message" class="prose-sm md:prose prose-zinc dark:prose-invert prose-a:text-accent-content prose-a:underline prose-p:leading-normal mt-2">{!! $schedule->formattedMessage() !!}</div>
+                    <div data-slot="message" class="prose prose-sm prose-zinc max-w-none wrap-anywhere dark:prose-invert prose-a:text-accent-content prose-a:underline prose-p:leading-normal">{!! $schedule->formattedMessage() !!}</div>
                 @endif
             </div>
 
             @if ($schedule->updates->isNotEmpty())
-                <div data-slot="updates" class="flex flex-col divide-y divide-zinc-900/10 px-4 dark:divide-white/15 sm:px-6">
+                <div data-slot="updates" class="flex flex-col divide-y divide-zinc-900/5 px-4 dark:divide-white/10">
                     @foreach ($schedule->updates as $update)
-                        <div data-component="schedule-update" data-update-id="{{ $update->getKey() }}" class="relative py-5 sm:last:pb-6" x-data="{ timestamp: new Date(@js($update->created_at)) }">
-                            <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                        <div data-component="schedule-update" data-update-id="{{ $update->getKey() }}" class="relative py-3" x-data="{ timestamp: new Date(@js($update->created_at)) }">
+                            <span class="block text-xs text-zinc-500 dark:text-zinc-400">
                                 <x-cachet::timestamp :timestamp="$update->created_at" />
                             </span>
-                            <div data-slot="message" class="prose-sm md:prose prose-zinc dark:prose-invert prose-a:text-accent-content prose-a:underline prose-p:leading-normal mt-2">{!! $update->formattedMessage() !!}</div>
+                            <div data-slot="message" class="prose prose-sm prose-zinc mt-1 max-w-none wrap-anywhere dark:prose-invert prose-a:text-accent-content prose-a:underline prose-p:leading-normal">{!! $update->formattedMessage() !!}</div>
                         </div>
                     @endforeach
                 </div>
@@ -147,7 +148,7 @@
     @endforeach
 
     @if (count($incidents) === 0 && count($schedules) === 0)
-        <p data-slot="empty" class="text-sm text-zinc-500 dark:text-zinc-400">
+        <p data-slot="empty" class="px-2 py-1 text-sm text-zinc-500 dark:text-zinc-400">
             {{ __('cachet::incident.no_incidents_reported') }}
         </p>
     @endif

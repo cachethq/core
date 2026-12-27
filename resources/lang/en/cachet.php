@@ -17,6 +17,9 @@ return [
     ],
     'open_source_status_page' => 'The open source status page.',
     'all_times_shown_in' => 'All times are shown in *:timezone*.',
+    'back_status' => 'Back to status',
+    'duration_later' => ':duration later',
+    'updates' => 'Updates',
     'rss_feed' => ':name RSS feed',
     'theme' => [
         'label' => 'Theme: :mode',

@@ -24,7 +24,7 @@ class StatusPageController
     {
         return view('cachet::status-page.index', [
             'schedules' => Schedule::query()->with([
-                'updates',
+                'updates' => fn ($query) => $query->latest()->orderByDesc('id'),
                 'components' => fn ($query) => $query->viewableBy(auth()->check()),
             ])->published()->incomplete()->orderBy('scheduled_at')->get(),
 
@@ -41,7 +41,8 @@ class StatusPageController
 
         return view('cachet::status-page.incident', [
             'incident' => $incident->load([
-                'components' => fn ($query) => $query->viewableBy(auth()->check()),
+                'components' => fn ($query) => $query->viewableBy(auth()->check())
+                    ->with($this->appSettings->show_component_tags ? ['tags'] : []),
                 'updates' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'),
             ]),
         ]);
@@ -56,8 +57,9 @@ class StatusPageController
 
         return view('cachet::status-page.schedule', [
             'schedule' => $schedule->load([
-                'components' => fn ($query) => $query->viewableBy(auth()->check()),
-                'updates' => fn ($query) => $query->orderByDesc('created_at'),
+                'components' => fn ($query) => $query->viewableBy(auth()->check())
+                    ->with($this->appSettings->show_component_tags ? ['tags'] : []),
+                'updates' => fn ($query) => $query->latest()->orderByDesc('id'),
             ]),
         ]);
     }
