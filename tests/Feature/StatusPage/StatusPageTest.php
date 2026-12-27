@@ -14,17 +14,134 @@ use Cachet\Models\ComponentStatusChange;
 use Cachet\Models\Incident;
 use Cachet\Models\Metric;
 use Cachet\Models\Schedule;
+use Cachet\Models\Update;
 use Cachet\Settings\AppSettings;
 use Cachet\Settings\ThemeSettings;
 use Cachet\View\RenderHook;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Workbench\App\User;
 
-it('renders the status page', function () {
-    $this->get(route('cachet.status-page'))
-        ->assertOk();
+it('uses the combined status page on a fresh installation', function () {
+    Incident::factory()->create(['name' => 'Open incident']);
+
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSee('status-combined', false)
+        ->assertSee('Open incident')
+        ->assertDontSee('Recent incidents');
+});
+
+it('preserves the timeline and system status preference on upgrade', function (bool $display) {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = $display;
+    $settings->save();
+    DB::table('settings')->where('group', 'app')->where('name', 'active_incidents_only')->delete();
+
+    (require __DIR__.'/../../../database/migrations/2024_01_22_205003_preserve_existing_timeline.php')->up();
+    (require __DIR__.'/../../../database/migrations/2026_12_02_000001_add_active_incidents_only_setting.php')->up();
+
+    expect($settings->refresh())->display_system_status->toBe($display)->active_incidents_only->toBeFalse();
+
+    $response = $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSeeInOrder(['Recent incidents', 'Incident history', __('cachet::incident.timeline.from_label'), __('cachet::incident.timeline.to_label')]);
+
+    expect(substr_count($response->getContent(), 'href="'.route('cachet.status-page.history').'"'))->toBe(1);
+})->with([true, false]);
+
+it('only shows published unresolved incidents on the homepage in active mode', function () {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->active_incidents_only = true;
+    $settings->save();
+
+    Incident::factory()->create(['name' => 'Pinned postmortem', 'status' => IncidentStatusEnum::fixed, 'stickied' => true]);
+    Incident::factory()->scheduled()->create(['name' => 'Unpublished incident']);
+    Incident::factory()->create(['name' => 'Members-only incident', 'visible' => ResourceVisibilityEnum::authenticated]);
+    Schedule::factory()->published()->inTheFuture()->create(['name' => 'Upcoming database work']);
+
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertDontSee('Active incidents')
+        ->assertSee('Upcoming database work');
+
+    $component = Component::factory()->create(['name' => 'Public search']);
+    $privateGroup = ComponentGroup::factory()->create(['visible' => ResourceVisibilityEnum::authenticated]);
+    $privateComponent = Component::factory()->for($privateGroup, 'group')->create(['name' => 'Internal search']);
+    Incident::factory()->create(['name' => 'Long-running outage', 'occurred_at' => now()->subMonths(3)])
+        ->components()->attach([$component->id, $privateComponent->id]);
+
+    $response = $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSeeInOrder(['Long-running outage', 'Ongoing for', 'Affects Public search', 'Incident history', 'Upcoming database work'])
+        ->assertDontSee('Internal search')
+        ->assertDontSee('Pinned postmortem')
+        ->assertDontSee('Unpublished incident')
+        ->assertDontSee('Members-only incident')
+        ->assertDontSee('Recent incidents');
+
+    expect(substr_count($response->getContent(), 'href="'.route('cachet.status-page.history').'"'))->toBe(1);
+});
+
+it('prioritises outages over concurrent maintenance in the combined summary', function () {
+    $this->freezeTime();
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->active_incidents_only = true;
+    $settings->save();
+
+    $search = Component::factory()->create(['name' => 'Search', 'status' => ComponentStatusEnum::operational]);
+    $database = Component::factory()->create(['name' => 'Database', 'status' => ComponentStatusEnum::operational]);
+    $maintenance = Schedule::factory()->inProgress()->create(['name' => 'Index rebuild']);
+    $maintenance->components()->attach($database, ['component_status' => ComponentStatusEnum::under_maintenance]);
+
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSeeTextInOrder(['Some systems are under maintenance.', 'Index rebuild', 'Affects Database', 'Incident history']);
+
+    Incident::factory()->create(['name' => 'Slow queries', 'occurred_at' => now()->subMinutes(5)])
+        ->components()->attach($database, ['component_status' => ComponentStatusEnum::performance_issues]);
+    Incident::factory()->create(['name' => 'Missing results', 'occurred_at' => now()->subMinutes(32)])
+        ->components()->attach($search, ['component_status' => ComponentStatusEnum::partial_outage]);
+    $maintenance->components()->attach($search, ['component_status' => ComponentStatusEnum::under_maintenance]);
+    Component::factory()->create(['status' => ComponentStatusEnum::under_maintenance]);
+
+    // Start a new request scope so the banner sees the newly reported incidents.
+    $this->app->forgetScopedInstances();
+    $response = $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSeeTextInOrder(['Some systems are experiencing issues.', 'Search', 'Database', 'Missing results', 'Ongoing for 32 minutes', 'Slow queries', 'Index rebuild', 'Incident history', 'System status'])
+        ->assertDontSeeText('Maintenance in progress');
+
+    $chips = Str::betweenFirst($response->getContent(), 'data-slot="affected-services"', '</ul>');
+    expect(substr_count($chips, 'Search'))->toBe(1);
+});
+
+it('shows the timeline when system status is off despite the saved active-only preference', function () {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = false;
+    $settings->active_incidents_only = true;
+    $settings->save();
+
+    Incident::factory()->create(['name' => 'Pinned postmortem', 'status' => IncidentStatusEnum::fixed, 'stickied' => true]);
+
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSee('Recent incidents')
+        ->assertSee('Pinned postmortem')
+        ->assertSee('Incident history')
+        ->assertDontSee('Active incidents');
+});
+
+it('shows current incident impact alongside the timeline and overall status', function () {
+    $settings = app(AppSettings::class);
+    $settings->active_incidents_only = false;
+    $settings->display_system_status = true;
+    $settings->save();
+
+    $component = Component::factory()->create(['status' => ComponentStatusEnum::operational, 'created_at' => now()->subDay()]);
+    Incident::factory()->create(['status' => IncidentStatusEnum::investigating, 'occurred_at' => now()->subHour()])
+        ->components()->attach($component, ['component_status' => ComponentStatusEnum::partial_outage]);
+
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSeeInOrder(['data-component="status-summary"', 'System status', 'aria-label="Partial outage"', 'Recent incidents'], escape: false);
 });
 
 it('counts only visible components in the banner and favicon', function () {
@@ -40,6 +157,8 @@ it('counts only visible components in the banner and favicon', function () {
 });
 
 it('shows only viewable affected components on the timeline and event pages', function (bool $authenticated) {
+    AppSettings::fake(['active_incidents_only' => false]);
+
     if ($authenticated) {
         $this->actingAs(User::factory()->create());
     }
@@ -83,17 +202,20 @@ it('shows only viewable affected components on the timeline and event pages', fu
     }
 })->with([false, true]);
 
-it('includes staff incident impact on the signed-in status page but not the public badge', function () {
-    $this->actingAs(User::factory()->create());
+it('includes staff incident impact on the signed-in status page but not the public badge', function (bool $charts) {
+    AppSettings::fake(['display_system_status' => $charts, 'dynamic_favicon' => true]);
     $component = Component::factory()->create(['status' => ComponentStatusEnum::operational, 'created_at' => now()->subDay()]);
-    Incident::factory()->create(['visible' => ResourceVisibilityEnum::authenticated, 'occurred_at' => now()->subHour()])
+    Incident::factory()->create(['name' => 'Internal outage', 'visible' => ResourceVisibilityEnum::authenticated, 'occurred_at' => now()->subHour()])
         ->components()->attach($component, ['component_status' => ComponentStatusEnum::major_outage]);
 
-    $this->get(route('cachet.status-page'))->assertOk()
+    $this->get(route('cachet.status-page'))->assertOk()->assertDontSee('Internal outage')->assertSee('All systems are operational.');
+    $this->app->forgetScopedInstances();
+    $this->actingAs(User::factory()->create())->get(route('cachet.status-page'))->assertOk()
+        ->assertSee('Internal outage')->assertSee('favicon-major-outage.svg')
         ->assertSeeText('Some systems are experiencing major issues.')
-        ->assertSeeText('Major outage');
+        ->assertSee('Major outage');
     $this->get(route('cachet.status-page.badge'))->assertOk()->assertSee('All systems are operational.');
-});
+})->with([true, false]);
 
 it('reports site-wide maintenance on the page and badge only after publication', function (bool $published) {
     $schedule = Schedule::factory()->inProgress();
@@ -178,6 +300,7 @@ it('can hide the site name and about content without changing status page metada
 
 it('shows the site name once when it is enabled', function () {
     $settings = app(AppSettings::class);
+    $settings->display_system_status = false;
     $settings->name = 'Acme Status';
     $settings->show_site_name = true;
     $settings->show_about = false;
@@ -190,6 +313,8 @@ it('shows the site name once when it is enabled', function () {
 });
 
 it('uses a logical heading hierarchy for components', function () {
+    AppSettings::fake(['display_system_status' => false]);
+
     $group = ComponentGroup::factory()->create(['name' => 'Core services']);
     Component::factory()->create(['name' => 'Public API']);
     Component::factory()->create(['name' => 'Core API', 'component_group_id' => $group->id]);
@@ -205,6 +330,8 @@ it('uses a logical heading hierarchy for components', function () {
 });
 
 it('renders the components after hook after each component', function () {
+    AppSettings::fake(['display_system_status' => false]);
+
     Component::factory()->create(['name' => 'Public API']);
     CachetView::registerRenderHook(RenderHook::STATUS_PAGE_COMPONENTS_AFTER, fn () => '<span>components-after-hook</span>');
 
@@ -254,6 +381,8 @@ it('renders a footer hook without built-in footer content', function () {
 });
 
 it('renders status summary and incident timeline hooks', function () {
+    AppSettings::fake(['active_incidents_only' => false]);
+
     CachetView::registerRenderHook(RenderHook::STATUS_PAGE_STATUS_SUMMARY_BEFORE, fn () => '<span>summary-before-hook</span>');
     CachetView::registerRenderHook(RenderHook::STATUS_PAGE_STATUS_SUMMARY_AFTER, fn () => '<span>summary-after-hook</span>');
     CachetView::registerRenderHook(RenderHook::STATUS_PAGE_INCIDENT_TIMELINE_BEFORE, fn () => '<span>timeline-before-hook</span>');
@@ -609,6 +738,7 @@ function systemStatusGroupPattern(ComponentGroup $group, bool $open): string
 
 it('renders stable theme attributes on the status page', function () {
     $settings = app(AppSettings::class);
+    $settings->display_system_status = false;
     $settings->about = 'Service status and uptime.';
     $settings->show_about = true;
     $settings->save();
@@ -661,6 +791,8 @@ it('renders stable theme attributes on the status page', function () {
 });
 
 it('gives status page controls accessible names', function () {
+    AppSettings::fake(['active_incidents_only' => false]);
+
     Component::factory()->create([
         'name' => 'Public API',
         'description' => 'The public API.',
@@ -700,6 +832,7 @@ it('marks the page for conditional metrics loading only when a metric chart exis
 
 it('can hide component group statuses', function () {
     $settings = app(AppSettings::class);
+    $settings->display_system_status = false;
     $settings->show_component_group_status = false;
     $settings->save();
 
@@ -727,6 +860,7 @@ it('can display component tags', function () {
     $component->syncTags(['API']);
 
     $settings = app(AppSettings::class);
+    $settings->display_system_status = false;
     $settings->show_component_tags = true;
     $settings->save();
 
@@ -744,30 +878,45 @@ it('renders the status page in the configured locale', function () {
 });
 
 it('does not error when the from query parameter is malformed', function () {
+    AppSettings::fake(['active_incidents_only' => false]);
+
     $this->get(route('cachet.status-page', ['from' => '2024-04-15/']))
         ->assertOk();
 });
 
 it('does not error when the from query parameter is not a date', function () {
+    AppSettings::fake(['active_incidents_only' => false]);
+
     $this->get(route('cachet.status-page', ['from' => 'not-a-date']))
         ->assertOk();
 });
 
-it('shows upcoming and in progress maintenance in the maintenance block', function () {
-    $upcoming = Schedule::factory()->inTheFuture()->create(['name' => 'Upcoming maintenance']);
-    $inProgress = Schedule::factory()->inProgress()->create(['name' => 'In progress maintenance']);
-    $completed = Schedule::factory()->inThePast()->create(['name' => 'Completed maintenance']);
+it('shows in-progress maintenance ahead of upcoming maintenance', function () {
+    AppSettings::fake(['active_incidents_only' => false]);
 
-    $response = $this->get(route('cachet.status-page'))->assertOk();
+    $upcoming = Schedule::factory()->inTheFuture()->create(['name' => 'Upcoming work on the database']);
+    $upcoming->updates()->save(Update::factory()->make(['message' => 'Start moved by one hour.']));
+    $maintenance = Schedule::factory()->inProgress()->create(['name' => 'Cache upgrades now underway', 'completed_at' => now()->addHour(), 'message' => 'Original maintenance notice']);
+    $maintenance->updates()->save(Update::factory()->make(['message' => 'Old maintenance update', 'created_at' => now()->subHour()]));
+    $maintenance->updates()->save(Update::factory()->make(['message' => 'Maintenance progress update', 'created_at' => now()->subMinute()]));
+    $publicComponent = Component::factory()->create(['name' => 'Public cache']);
+    $privateGroup = ComponentGroup::factory()->create(['visible' => ResourceVisibilityEnum::authenticated]);
+    $privateComponent = Component::factory()->for($privateGroup, 'group')->create(['name' => 'Internal cache']);
+    $maintenance->components()->attach([$publicComponent->id, $privateComponent->id], ['component_status' => ComponentStatusEnum::under_maintenance]);
 
-    $maintenanceBlock = $response->viewData('schedules');
-
-    expect($maintenanceBlock->pluck('id'))
-        ->toContain($upcoming->id, $inProgress->id)
-        ->not->toContain($completed->id);
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertViewHas('schedules', fn ($schedules) => $schedules->modelKeys() === [$maintenance->id, $upcoming->id])
+        ->assertSeeInOrder(['Maintenance in progress', 'Cache upgrades now underway', 'Started:', 'Expected end:', 'Maintenance progress update', 'Affected components', 'Public cache', 'Upcoming maintenance', 'Upcoming work on the database'])
+        ->assertSee(route('cachet.status-page.schedule', $maintenance))
+        ->assertSee('Start moved by one hour.')
+        ->assertDontSee('Original maintenance notice')
+        ->assertDontSee('Old maintenance update')
+        ->assertDontSee('Internal cache');
 });
 
 it('shows completed maintenance in the timeline instead of the maintenance block', function () {
+    AppSettings::fake(['active_incidents_only' => false]);
+
     $completed = Schedule::factory()->completed()->create(['name' => 'Completed maintenance']);
 
     $response = $this->get(route('cachet.status-page'))->assertOk();
@@ -778,6 +927,8 @@ it('shows completed maintenance in the timeline instead of the maintenance block
 });
 
 it('shows stickied incidents at the top of the timeline', function () {
+    AppSettings::fake(['active_incidents_only' => false]);
+
     Incident::factory()->create([
         'name' => 'Pinned incident',
         'stickied' => true,
@@ -890,12 +1041,12 @@ it('does not render raw html in component descriptions', function () {
 it('renders timestamps with the configured display timezone and timezone name', function () {
     $occurredAt = now()->subDay()->startOfMinute();
 
-    Incident::factory()->create([
+    $incident = Incident::factory()->create([
         'name' => 'Timezone incident',
         'occurred_at' => $occurredAt,
     ]);
 
-    $this->get(route('cachet.status-page'))
+    $this->get(route('cachet.status-page.incident', $incident))
         ->assertOk()
         ->assertSee("timeZone: 'UTC'", escape: false)
         ->assertSee("timeZoneName: 'short'", escape: false)
@@ -907,12 +1058,12 @@ it('omits the explicit timezone when the browser default sentinel is set', funct
     $settings->timezone = '-';
     $settings->save();
 
-    Incident::factory()->create([
+    $incident = Incident::factory()->create([
         'name' => 'Timezone incident',
         'occurred_at' => now()->subDay()->startOfMinute(),
     ]);
 
-    $this->get(route('cachet.status-page'))
+    $this->get(route('cachet.status-page.incident', $incident))
         ->assertOk()
         ->assertSee("timeZoneName: 'short'", escape: false)
         ->assertDontSee("timeZone: '", escape: false);

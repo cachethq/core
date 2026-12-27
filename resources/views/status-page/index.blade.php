@@ -4,10 +4,10 @@
     @php($appSettings = app(\Cachet\Settings\AppSettings::class))
     @php($siteName = $appSettings->name ?: config('cachet.title', 'Cachet'))
 
-    <main data-slot="main" class="status-page container mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
+    <main data-slot="main" class="status-page container mx-auto flex max-w-5xl flex-col gap-4 px-4 py-5 sm:gap-6 sm:px-6 sm:py-10 lg:px-8">
         @if ($appSettings->display_system_status)
-            <x-cachet::status-bar :is-heading="true" class="status-card" />
-            <x-cachet::system-status />
+            <x-cachet::status-bar :is-heading="true"
+                :active-incidents="$activeIncidents" :maintenance="$maintenanceInProgress" class="status-card" />
         @else
             <section data-component="status-overview" class="status-overview relative">
                 @if ($appSettings->show_site_name)
@@ -22,17 +22,27 @@
             </section>
         @endif
 
+        @if ($activeIncidents === null && $maintenanceInProgress->isNotEmpty())
+            <x-cachet::schedules :schedules="$maintenanceInProgress" :in-progress="true" />
+        @endif
+
+        @if ($appSettings->display_system_status)
+            <x-cachet::system-status />
+        @endif
+
         <x-cachet::about :show-site-name="false" />
 
         @if ($display_graphs)
-        <x-cachet::metrics />
+            <x-cachet::metrics />
         @endif
 
-        @if ($schedules->isNotEmpty())
-            <x-cachet::schedules :schedules="$schedules" />
+        @if ($upcomingSchedules->isNotEmpty())
+            <x-cachet::schedules :schedules="$upcomingSchedules" />
         @endif
 
-        <x-cachet::incident-timeline />
+        @if ($activeIncidents === null)
+            <x-cachet::incident-timeline />
+        @endif
     </main>
 
     <x-cachet::footer />

@@ -9,6 +9,8 @@ use Cachet\Settings\AppSettings;
 use Workbench\App\User;
 
 it('shows notes without a status on the timeline and incident page', function () {
+    AppSettings::fake(['active_incidents_only' => false]);
+
     $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating, 'message' => 'Reports of timeouts.']);
     $incident->updates()->create(['status' => null, 'message' => 'Next update in an hour.']);
 

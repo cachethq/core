@@ -4,6 +4,7 @@ use Cachet\Settings\AppSettings;
 
 it('shows each timeline day under its own date in timezones behind UTC', function (string $timezone, string $browserTimezone) {
     $settings = app(AppSettings::class);
+    $settings->active_incidents_only = false;
     $settings->timezone = $timezone;
     $settings->save();
 

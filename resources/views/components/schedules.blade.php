@@ -1,10 +1,16 @@
-<section data-component="schedules" class="flex flex-col gap-4">
-    <h2 data-slot="title" class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{{ __('cachet::schedule.planned_maintenance_header') }}</h2>
+@props(['schedules', 'inProgress' => false])
 
-    <div data-slot="content" class="status-card group relative overflow-hidden">
-        <ul data-slot="list" class="divide-y divide-zinc-900/10 dark:divide-white/15">
+<section data-component="{{ $inProgress ? 'maintenance-in-progress' : 'schedules' }}" class="flex flex-col gap-3">
+    <h2 data-slot="title" class="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{{ __($inProgress ? 'cachet::schedule.maintenance_in_progress' : 'cachet::schedule.upcoming_maintenance') }}</h2>
+
+    <div data-slot="content" class="status-card group relative">
+        <ul data-slot="list" class="divide-y divide-zinc-900/5 dark:divide-white/10">
             @foreach($schedules as $schedule)
-                <x-cachet::schedule :schedule="$schedule" />
+                @if ($inProgress)
+                    <x-cachet::status-event :event="$schedule" />
+                @else
+                    <x-cachet::schedule :schedule="$schedule" />
+                @endif
             @endforeach
         </ul>
     </div>
