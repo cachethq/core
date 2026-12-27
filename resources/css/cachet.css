@@ -176,15 +176,14 @@
 
   .status-overview__masthead {
     display: flex;
-    min-height: 3.75rem;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.875rem 1.25rem;
-    border-bottom: 1px solid rgb(24 24 27 / 10%);
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgb(24 24 27 / 5%);
 
     @variant dark {
-      border-color: rgb(255 255 255 / 14%);
+      border-color: rgb(255 255 255 / 10%);
     }
   }
 
@@ -194,31 +193,28 @@
     white-space: nowrap;
   }
 
+  .status-overview > .status-summary {
+    border-bottom: 1px solid rgb(24 24 27 / 5%);
+
+    @variant dark {
+      border-color: rgb(255 255 255 / 10%);
+    }
+  }
+
   .status-summary {
     --summary-tone: var(--status-major);
+    overflow: hidden;
+
+    &.status-card { border-color: color-mix(in srgb, var(--summary-tone) 42%, transparent); }
     &[data-status='partial_outage'] { --summary-tone: var(--status-issue); }
     &[data-status='under_maintenance'] { --summary-tone: var(--status-progress); }
     &[data-status='operational'] { --summary-tone: var(--status-healthy); }
 
-    padding: 1.25rem;
-    border-bottom: 1px solid rgb(24 24 27 / 10%);
-    background: color-mix(in srgb, var(--summary-tone) 10%, transparent);
-
-    @variant dark {
-      border-color: rgb(255 255 255 / 14%);
+    [data-slot='status'] {
+      background: color-mix(in srgb, var(--summary-tone) 10%, transparent);
     }
-  }
 
-  .status-summary__icon {
-    color: var(--summary-tone);
-    display: inline-flex;
-    width: 2rem;
-    height: 2rem;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    background: color-mix(in srgb, currentColor 10%, transparent);
+    [data-slot='indicator'] { color: var(--summary-tone); }
   }
 
   .status-overview .status-components {
@@ -231,14 +227,6 @@
   .status-overview .status-components > ul > :last-child,
   .status-overview .status-components > ul > :last-child > *:last-child {
     border-bottom: 0;
-  }
-
-  @media (min-width: 640px) {
-    .status-overview__masthead,
-    .status-summary {
-      padding-right: 1.5rem;
-      padding-left: 1.5rem;
-    }
   }
 
   @media (prefers-color-scheme: dark) {

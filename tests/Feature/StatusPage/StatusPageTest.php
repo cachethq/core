@@ -310,7 +310,7 @@ it('calculates uptime for the 30-day and 90-day charts separately', function () 
 
     $page = $this->get(route('cachet.status-page'))
         ->assertOk()
-        ->assertSee('data-component="system-status"', escape: false)
+        ->assertSeeInOrder(['data-status="operational"', 'data-component="system-status"'], escape: false)
         ->assertSee('APIs')
         ->assertSee('Responses')
         ->assertSee('href="https://status.example.com/responses"', escape: false)
