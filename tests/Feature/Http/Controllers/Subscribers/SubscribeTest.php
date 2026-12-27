@@ -40,6 +40,7 @@ it('shows the subscribe button on the status page', function () {
 it('uses a short localized subscribe label', function (string $locale, string $label) {
     expect(Lang::get('cachet::subscriber.status_page.subscribe.button_label', locale: $locale))->toBe($label);
 })->with([
+    'Arabic' => ['ar', 'اشتراك'],
     'German' => ['de', 'Abonnieren'],
     'Austrian German' => ['de_AT', 'Abonnieren'],
     'Swiss German' => ['de_CH', 'Abonnieren'],

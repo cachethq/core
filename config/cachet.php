@@ -260,6 +260,7 @@ return [
      |
      */
     'supported_locales' => [
+        'ar' => 'العربية',
         'de' => 'Deutsch (DE)',
         'de_AT' => 'Deutsch (AT)',
         'de_CH' => 'Deutsch (CH)',
