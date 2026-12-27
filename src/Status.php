@@ -7,6 +7,7 @@ use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Enums\SystemStatusEnum;
 use Cachet\Models\Component;
 use Cachet\Models\Incident;
+use Cachet\Models\Schedule;
 use Cachet\Models\Update;
 use Cachet\Settings\AppSettings;
 use Carbon\CarbonInterface;
@@ -23,9 +24,8 @@ class Status
     /**
      * Get the current system status as an enum.
      *
-     * There is deliberately no dedicated system status for performance issues:
-     * components in a performance_issues (or partial_outage) state roll up to
-     * SystemStatusEnum::partial_outage, which is returned as the default below.
+     * Outages and unresolved incidents take priority over maintenance.
+     * Performance issues and major outages below the threshold count as partial outages.
      */
     public function current(): SystemStatusEnum
     {
@@ -35,19 +35,15 @@ class Status
             return SystemStatusEnum::major_outage;
         }
 
+        if ($components->performance_issues || $components->partial_outage || $components->major_outage || $this->incidents()->unresolved) {
+            return SystemStatusEnum::partial_outage;
+        }
+
         if ($this->underMaintenance()) {
             return SystemStatusEnum::under_maintenance;
         }
 
-        if ((int) $components->total - (int) $components->operational === 0) {
-            $incidents = $this->incidents();
-
-            if ((int) $incidents->total === 0 || ((int) $incidents->total > 0 && (int) $incidents->unresolved === 0)) {
-                return SystemStatusEnum::operational;
-            }
-        }
-
-        return SystemStatusEnum::partial_outage;
+        return $components->total === $components->operational ? SystemStatusEnum::operational : SystemStatusEnum::partial_outage;
     }
 
     /**
@@ -55,11 +51,9 @@ class Status
      */
     public function underMaintenance(): bool
     {
-        if ((int) $this->components()->total === 0) {
-            return false;
-        }
-
-        return (int) $this->components()->under_maintenance >= 1;
+        // Published maintenance can be site-wide, without any linked components.
+        return $this->components()->under_maintenance > 0
+            || Schedule::query()->published()->inProgress()->exists();
     }
 
     /**

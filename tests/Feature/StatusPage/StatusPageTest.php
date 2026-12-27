@@ -95,6 +95,23 @@ it('includes staff incident impact on the signed-in status page but not the publ
     $this->get(route('cachet.status-page.badge'))->assertOk()->assertSee('All systems are operational.');
 });
 
+it('reports site-wide maintenance on the page and badge only after publication', function (bool $published) {
+    $schedule = Schedule::factory()->inProgress();
+    ($published ? $schedule->published() : $schedule->scheduled())->create();
+
+    $expected = $published ? 'Some systems are under maintenance.' : 'All systems are operational.';
+    $this->get(route('cachet.status-page'))->assertOk()->assertSeeText($expected);
+    $this->get(route('cachet.status-page.badge'))->assertOk()->assertSee($expected);
+})->with([false, true]);
+
+it('prioritizes outages over maintenance on the page and badge', function () {
+    Component::factory()->create(['status' => ComponentStatusEnum::under_maintenance]);
+    Component::factory()->create(['status' => ComponentStatusEnum::partial_outage]);
+
+    $this->get(route('cachet.status-page'))->assertOk()->assertSeeText('Some systems are experiencing issues.');
+    $this->get(route('cachet.status-page.badge'))->assertOk()->assertSee('Some systems are experiencing issues.');
+});
+
 it('renders an SVG badge for the overall status page status', function () {
     Component::factory()->create(['status' => ComponentStatusEnum::operational]);
 
