@@ -163,10 +163,13 @@
   .status-overview,
   .status-card {
     @apply cachet-card;
+    border-radius: 0.5rem;
     background: white;
+    box-shadow: none;
 
     @variant dark {
       background: var(--status-card-background);
+      box-shadow: none;
     }
   }
 
