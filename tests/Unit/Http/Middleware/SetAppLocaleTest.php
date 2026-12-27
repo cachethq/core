@@ -42,6 +42,17 @@ it('falls back to the request preferred language when the user has no preferred 
     expect(app()->getLocale())->toBe('de');
 });
 
+it('treats an empty preferred locale as no preference', function () {
+    // '' is what the user form's "System default" option submits.
+    $user = User::factory()->create(['preferred_locale' => '']);
+    $request = Request::create('/', 'GET', server: ['HTTP_ACCEPT_LANGUAGE' => 'de-DE,de;q=0.9,en;q=0.8']);
+    $request->setUserResolver(fn () => $user);
+
+    (new SetAppLocale)->handle($request, fn () => null);
+
+    expect(app()->getLocale())->toBe('de');
+});
+
 it('passes the request through to the next middleware', function () {
     $request = Request::create('/');
     $called = false;
