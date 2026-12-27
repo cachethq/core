@@ -2,6 +2,7 @@
 
 namespace Cachet\Http\Resources;
 
+use Cachet\Http\Concerns\SerializesDateTime;
 use Cachet\Models\Component as ComponentModel;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;
@@ -9,6 +10,8 @@ use TiMacDonald\JsonApi\JsonApiResource;
 /** @mixin ComponentModel */
 class Component extends JsonApiResource
 {
+    use SerializesDateTime;
+
     public function toAttributes(Request $request): array
     {
         return [
@@ -30,14 +33,8 @@ class Component extends JsonApiResource
                 $this->resource->relationLoaded('meta'),
                 fn () => $this->meta->pluck('value', 'key'),
             ),
-            'created' => [
-                'human' => $this->created_at?->diffForHumans(),
-                'string' => $this->created_at?->toDateTimeString(),
-            ],
-            'updated' => [
-                'human' => $this->updated_at?->diffForHumans(),
-                'string' => $this->updated_at?->toDateTimeString(),
-            ],
+            'created' => $this->dateTime($this->created_at),
+            'updated' => $this->dateTime($this->updated_at),
             'pivot' => $this->when($this->pivot?->component_status !== null, function () {
                 return [
                     'component_status' => [
