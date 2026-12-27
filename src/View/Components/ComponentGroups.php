@@ -20,8 +20,8 @@ class ComponentGroups extends ViewComponent
                 ->enabled()
                 ->whereNull('component_group_id')
                 ->orderBy('order')
-                ->with(['unresolvedIncidents', 'activeMaintenance', 'tags'])
-                ->withCount(['incidents' => fn ($query) => $query->unresolved()->viewableBy(false)])
+                ->with(['statusPageIncidents', 'activeMaintenance', 'tags'])
+                ->withCount(['statusPageIncidents as incidents_count'])
                 ->get(),
         ]);
     }
@@ -33,8 +33,8 @@ class ComponentGroups extends ViewComponent
     {
         return ComponentGroup::query()
             ->with([
-                'components' => fn ($query) => $query->enabled()->orderBy('order')->withCount(['incidents' => fn ($query) => $query->unresolved()->viewableBy(false)]),
-                'components.unresolvedIncidents',
+                'components' => fn ($query) => $query->enabled()->orderBy('order')->withCount(['statusPageIncidents as incidents_count']),
+                'components.statusPageIncidents',
                 'components.activeMaintenance',
                 'components.tags',
             ])
