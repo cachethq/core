@@ -96,6 +96,10 @@
     }
 }
 
+@utility status-page-link {
+  @apply inline-flex min-h-10 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold text-zinc-700 ring-1 ring-inset ring-zinc-900/15 transition hover:bg-zinc-900/5 dark:text-zinc-200 dark:ring-white/20 dark:hover:bg-white/10;
+}
+
 @layer components {
   .status-header {
     @apply cachet-navigation-surface;

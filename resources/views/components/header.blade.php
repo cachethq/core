@@ -10,7 +10,7 @@
         </a>
 
         <nav data-slot="navigation" class="flex items-center gap-3 sm:gap-4">
-            @if ($allowSubscribers)
+            @if ($allowSubscribers && ! request()->routeIs('cachet.subscribers.create', 'cachet.subscribers.unsubscribe'))
                 <a data-slot="subscribe" href="{{ route('cachet.subscribers.create') }}" class="inline-flex min-h-10 items-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold text-accent-content ring-1 ring-inset ring-accent/40 transition hover:bg-accent/10">
                     {{ __('cachet::subscriber.status_page.subscribe.button_label') }}
                 </a>
