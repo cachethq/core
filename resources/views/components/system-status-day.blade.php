@@ -22,7 +22,7 @@
             aria-label="{{ Carbon\Carbon::parse($date)->format('M j, Y') }}: {{ $label }}"
             @if ($events) aria-description="{{ implode('; ', array_column($events, 'label')) }}" @endif
             :class="{ 'relative z-10 outline-2 outline-offset-1 outline-zinc-900 dark:outline-white': tooltipOpen }"
-            class="block h-full w-full rounded-sm {{ match ($status) { ComponentStatusEnum::operational => 'bg-emerald-500', ComponentStatusEnum::major_outage => 'bg-red-500', ComponentStatusEnum::unknown => 'bg-zinc-100 dark:bg-zinc-800', default => 'bg-amber-400' } }}"></button>
+            class="block h-full w-full rounded-sm {{ $noData ? 'bg-zinc-100 dark:bg-white/10' : 'bg-current '.$status->getTextColorClasses() }}"></button>
     <template x-if="tooltipOpen">
         <template x-teleport="body">
             <span x-anchor.top.offset.8="$refs.anchor"

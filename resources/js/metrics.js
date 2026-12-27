@@ -25,10 +25,6 @@ function getFontColor() {
     return `rgba(${getCssVar('--gray-800')}, 1)`
 }
 
-function withAlpha(color, alpha) {
-    return color.replace(/\)\s*$/, ` / ${alpha})`)
-}
-
 function getThemeColors() {
     const fontColor = getFontColor()
     const accent = getCssVar('--accent')
@@ -40,7 +36,7 @@ function getThemeColors() {
         fontColor,
         mutedColor,
         gridColor,
-        fillColor: withAlpha(accent, 0.12),
+        fillColor: `color-mix(in srgb, ${accent} 12%, transparent)`,
         borderColor: accent,
     }
 }

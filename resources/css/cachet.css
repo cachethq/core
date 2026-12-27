@@ -105,25 +105,69 @@
   max-width: min(24rem, calc(100vw - 2rem));
 }
 
+@utility status-tones-light {
+  --status-healthy: #038539;
+  --status-issue: #b65308;
+  --status-progress: #2563c4;
+  --status-neutral: #71717a;
+  --status-performance: #7951ba;
+  --status-major: var(--color-red-600);
+}
+
+@utility status-tones-dark {
+  --status-healthy: #56d994;
+  --status-issue: #ffb458;
+  --status-progress: #8abaff;
+  --status-neutral: #abb7ca;
+  --status-performance: #c5a5fa;
+  --status-major: var(--color-red-400);
+}
+
 @layer components {
   html {
+    @apply status-tones-light dark:status-tones-dark;
     --status-tooltip-bg: #18181b;
     --status-tooltip-fg: #fff;
 
     @variant dark {
       --status-tooltip-bg: #f4f4f5;
       --status-tooltip-fg: #18181b;
+      --status-card-background: color-mix(in oklch, var(--accent-background) 95%, white);
+      --status-heading: var(--color-zinc-100);
+      --status-muted: var(--color-zinc-400);
+
+      &[data-cachet-palette] {
+        --status-card-background: #1c2536;
+        --status-heading: #f8fafc;
+        --status-muted: #abb7ca;
+      }
     }
+  }
+
+  /* Chart tooltips use the opposite surface to the page. */
+  .status-tooltip {
+    @apply status-tones-dark dark:status-tones-light;
   }
 
   .status-header {
     @apply cachet-navigation-surface;
     border-bottom: 1px solid var(--cachet-navigation-divider);
+    background: white;
+    backdrop-filter: none;
+
+    @variant dark {
+      background: var(--accent-background);
+    }
   }
 
   .status-overview,
   .status-card {
     @apply cachet-card;
+    background: white;
+
+    @variant dark {
+      background: var(--status-card-background);
+    }
   }
 
   .status-overview {
@@ -151,25 +195,22 @@
   }
 
   .status-summary {
+    --summary-tone: var(--status-major);
+    &[data-status='partial_outage'] { --summary-tone: var(--status-issue); }
+    &[data-status='under_maintenance'] { --summary-tone: var(--status-progress); }
+    &[data-status='operational'] { --summary-tone: var(--status-healthy); }
+
     padding: 1.25rem;
     border-bottom: 1px solid rgb(24 24 27 / 10%);
-    background: linear-gradient(
-      115deg,
-      color-mix(in srgb, var(--color-100) 76%, white),
-      color-mix(in srgb, var(--color-200) 62%, white)
-    );
+    background: color-mix(in srgb, var(--summary-tone) 10%, transparent);
 
     @variant dark {
       border-color: rgb(255 255 255 / 14%);
-      background: linear-gradient(
-        115deg,
-        color-mix(in srgb, var(--color-400) 20%, rgb(24 24 27)),
-        color-mix(in srgb, var(--color-400) 34%, rgb(24 24 27))
-      );
     }
   }
 
   .status-summary__icon {
+    color: var(--summary-tone);
     display: inline-flex;
     width: 2rem;
     height: 2rem;

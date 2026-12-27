@@ -4,6 +4,7 @@
 <html
     lang="{{ str_replace('_', '-', app()->getLocale()) }}"
     data-theme-mode="{{ $theme_mode->value }}"
+    @if ($theme->themeSettings->accent === 'cachet' && $theme->themeSettings->accent_pairing) data-cachet-palette @endif
     @class([
         'bg-accent-background text-zinc-700 dark:text-zinc-300',
         'light' => $theme_mode === ThemeModeEnum::light,

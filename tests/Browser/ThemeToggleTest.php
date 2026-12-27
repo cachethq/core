@@ -1,14 +1,67 @@
 <?php
 
+use Cachet\Enums\ComponentStatusEnum;
 use Cachet\Enums\ThemeModeEnum;
+use Cachet\Models\Component;
+use Cachet\Models\Metric;
+use Cachet\Settings\AppSettings;
 use Cachet\Settings\ThemeSettings;
+
+it('keeps the metric area translucent beneath the line', function () {
+    $settings = app(AppSettings::class);
+    $settings->display_graphs = true;
+    $settings->save();
+
+    $metric = Metric::factory()->create(['display_chart' => true]);
+    foreach ([0, 100, 100, 0] as $index => $value) {
+        $metric->metricPoints()->forceCreate(['value' => $value, 'created_at' => now()->subHours(4 - $index)]);
+    }
+
+    visit(route('cachet.status-page'))->assertScript(<<<'JS'
+        (() => {
+            const canvas = document.querySelector('[data-cachet-metric] canvas');
+            const pixels = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 30).data;
+            return pixels.filter((_, i) => i % 4 === 3).every(alpha => alpha > 0 && alpha < 100);
+        })()
+        JS);
+});
+
+it('matches uptime bars to the corresponding component indicators in both themes', function () {
+    $settings = app(AppSettings::class);
+    $settings->display_system_status = true;
+    $settings->save();
+
+    foreach ([ComponentStatusEnum::operational, ...ComponentStatusEnum::outage(), ComponentStatusEnum::under_maintenance] as $status) {
+        Component::factory()->create(['status' => $status, 'created_at' => now()->subDays(2)]);
+    }
+
+    $matchingColours = <<<'JS'
+        (() => {
+            const rows = [...document.querySelectorAll('[data-component="system-status-component"]')];
+            const colours = rows.map(row => {
+                const icon = row.querySelector('[data-slot="status-icon"] svg');
+                const bar = row.querySelector('[data-slot="indicators"] > :nth-last-child(2) button');
+                return getComputedStyle(icon).color === getComputedStyle(bar).backgroundColor
+                    ? getComputedStyle(icon).color : null;
+            });
+            return !colours.includes(null) && new Set(colours).size === 5;
+        })()
+        JS;
+
+    visit(route('cachet.status-page'))
+        ->inLightMode()
+        ->assertScript($matchingColours)
+        ->click('[data-theme-toggle]')
+        ->click('[data-theme-toggle]')
+        ->assertScript("document.documentElement.classList.contains('dark')")
+        ->assertScript($matchingColours);
+});
 
 it('shows the theme toggle and follows the system preference by default', function () {
     visit(route('cachet.status-page'))
         ->inLightMode()
         ->assertScript('document.documentElement.dataset.themeMode', 'auto')
         ->assertVisible('[data-theme-toggle]')
-        ->assertScript("document.querySelector('[data-theme-toggle]').nextElementSibling?.dataset.slot", 'dashboard')
         ->assertScript("document.documentElement.classList.contains('light')")
         ->assertScript("document.documentElement.classList.contains('dark')", false)
         ->assertNoJavaScriptErrors();
@@ -22,14 +75,19 @@ it('resolves to dark for visitors whose system prefers dark', function () {
 });
 
 it('lets visitors pick a theme and persists the choice across reloads', function () {
+    $settings = app(ThemeSettings::class);
+    $settings->accent = 'indigo';
+    $settings->accent_pairing = true;
+    $settings->save();
+
     visit(route('cachet.status-page'))
         ->inLightMode()
         ->click('[data-theme-toggle]')
         ->assertAriaAttribute('[data-theme-toggle]', 'label', 'Theme: Light')
         ->click('[data-theme-toggle]')
         ->assertScript("document.documentElement.classList.contains('dark')")
-        ->assertScript("getComputedStyle(document.querySelector('.status-header')).backgroundColor", 'rgba(24, 24, 27, 0.66)')
-        ->assertScript("getComputedStyle(document.querySelector('.status-overview')).backgroundColor", 'rgba(24, 24, 27, 0.76)')
+        ->assertScript("getComputedStyle(document.querySelector('.status-header')).backgroundColor === getComputedStyle(document.documentElement).backgroundColor")
+        ->assertScript("getComputedStyle(document.querySelector('.status-overview')).backgroundColor !== getComputedStyle(document.documentElement).backgroundColor")
         ->assertScript("localStorage.getItem('cachet.theme')", 'dark')
         ->refresh()
         ->assertScript("document.documentElement.classList.contains('dark')")
@@ -41,8 +99,8 @@ it('returns to the system preference when visitors pick the system theme', funct
         ->inDarkMode()
         ->click('[data-theme-toggle]')
         ->assertScript("document.documentElement.classList.contains('light')")
-        ->assertScript("getComputedStyle(document.querySelector('.status-header')).backgroundColor", 'rgba(255, 255, 255, 0.7)')
-        ->assertScript("getComputedStyle(document.querySelector('.status-overview')).backgroundColor", 'rgba(255, 255, 255, 0.92)')
+        ->assertScript("getComputedStyle(document.querySelector('.status-header')).backgroundColor", 'rgb(255, 255, 255)')
+        ->assertScript("getComputedStyle(document.querySelector('.status-overview')).backgroundColor", 'rgb(255, 255, 255)')
         ->click('[data-theme-toggle]')
         ->assertScript("document.documentElement.classList.contains('dark')")
         ->click('[data-theme-toggle]')

@@ -51,7 +51,7 @@
                         </p>
                     </div>
 
-                    <button type="submit" class="inline-flex min-h-10 cursor-pointer items-center justify-center self-start rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90">
+                    <button type="submit" class="inline-flex min-h-10 cursor-pointer items-center justify-center self-start rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground ring-accent/30 transition-shadow hover:ring-3">
                         {{ __('cachet::subscriber.status_page.subscribe_button') }}
                     </button>
                 </form>

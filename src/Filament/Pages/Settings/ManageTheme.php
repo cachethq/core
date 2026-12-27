@@ -15,7 +15,6 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
-use Filament\Support\Facades\FilamentColor;
 use Illuminate\Support\Facades\Storage;
 
 class ManageTheme extends SettingsPage
@@ -76,7 +75,7 @@ class ManageTheme extends SettingsPage
                             ->options([
                                 ...collect(Color::all())
                                     ->except(ThemeData::GRAYS)
-                                    ->prepend(FilamentColor::getColors()['cachet'], 'cachet')
+                                    ->prepend([400 => ThemeData::CACHET_ACCENT], 'cachet')
                                     ->map(function (array $shades, string $color) {
                                         $colorName = __(ucwords($color));
 

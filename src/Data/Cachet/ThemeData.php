@@ -5,7 +5,6 @@ namespace Cachet\Data\Cachet;
 use Cachet\Data\BaseData;
 use Cachet\Settings\ThemeSettings;
 use Filament\Support\Colors\Color;
-use Filament\Support\Facades\FilamentColor;
 use Spatie\LaravelData\Attributes\Computed;
 use Spatie\LaravelData\Attributes\Validation\Required;
 
@@ -13,10 +12,12 @@ final class ThemeData extends BaseData
 {
     public const GRAYS = ['slate', 'gray', 'zinc', 'neutral', 'stone', 'mauve', 'olive', 'mist', 'taupe'];
 
+    public const CACHET_ACCENT = '#038539';
+
     private const DEFAULT_PAIRING = 'zinc';
 
     private const THEME_PAIRINGS = [
-        'cachet' => 'zinc',
+        'cachet' => 'slate',
         'red' => 'zinc',
         'orange' => 'neutral',
         'amber' => 'neutral',
@@ -37,6 +38,18 @@ final class ThemeData extends BaseData
     ];
 
     private const THEMES = [
+        'cachet' => [
+            'light' => [
+                'accent' => self::CACHET_ACCENT,
+                'accent-content' => self::CACHET_ACCENT,
+                'accent-foreground' => '#ffffff',
+            ],
+            'dark' => [
+                'accent' => '#56d994',
+                'accent-content' => '#56d994',
+                'accent-foreground' => '#101828',
+            ],
+        ],
         'gray' => [
             'light' => [
                 'accent' => Color::Gray[800],
@@ -87,20 +100,20 @@ final class ThemeData extends BaseData
         ],
         'red' => [
             'light' => [
-                'accent' => Color::Red[500],
+                'accent' => Color::Red[600],
                 'accent-content' => Color::Red[600],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Red[500],
+                'accent' => Color::Red[400],
                 'accent-content' => Color::Red[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Red[950],
             ],
         ],
         'orange' => [
             'light' => [
-                'accent' => Color::Orange[500],
-                'accent-content' => Color::Orange[600],
+                'accent' => Color::Orange[700],
+                'accent-content' => Color::Orange[700],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
@@ -112,7 +125,7 @@ final class ThemeData extends BaseData
         'amber' => [
             'light' => [
                 'accent' => Color::Amber[400],
-                'accent-content' => Color::Amber[600],
+                'accent-content' => Color::Amber[700],
                 'accent-foreground' => Color::Amber[950],
             ],
             'dark' => [
@@ -124,7 +137,7 @@ final class ThemeData extends BaseData
         'yellow' => [
             'light' => [
                 'accent' => Color::Yellow[400],
-                'accent-content' => Color::Yellow[600],
+                'accent-content' => Color::Yellow[700],
                 'accent-foreground' => Color::Yellow[950],
             ],
             'dark' => [
@@ -136,7 +149,7 @@ final class ThemeData extends BaseData
         'lime' => [
             'light' => [
                 'accent' => Color::Lime[400],
-                'accent-content' => Color::Lime[600],
+                'accent-content' => Color::Lime[700],
                 'accent-foreground' => Color::Lime[900],
             ],
             'dark' => [
@@ -147,74 +160,74 @@ final class ThemeData extends BaseData
         ],
         'green' => [
             'light' => [
-                'accent' => Color::Green[600],
-                'accent-content' => Color::Green[600],
+                'accent' => Color::Green[700],
+                'accent-content' => Color::Green[700],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Green[600],
+                'accent' => Color::Green[400],
                 'accent-content' => Color::Green[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Green[950],
             ],
         ],
         'emerald' => [
             'light' => [
-                'accent' => Color::Emerald[600],
-                'accent-content' => Color::Emerald[600],
+                'accent' => Color::Emerald[700],
+                'accent-content' => Color::Emerald[700],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Emerald[600],
+                'accent' => Color::Emerald[400],
                 'accent-content' => Color::Emerald[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Emerald[950],
             ],
         ],
         'teal' => [
             'light' => [
-                'accent' => Color::Teal[600],
-                'accent-content' => Color::Teal[600],
+                'accent' => Color::Teal[700],
+                'accent-content' => Color::Teal[700],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Teal[600],
+                'accent' => Color::Teal[400],
                 'accent-content' => Color::Teal[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Teal[950],
             ],
         ],
         'cyan' => [
             'light' => [
-                'accent' => Color::Cyan[600],
-                'accent-content' => Color::Cyan[600],
+                'accent' => Color::Cyan[700],
+                'accent-content' => Color::Cyan[700],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Cyan[600],
+                'accent' => Color::Cyan[400],
                 'accent-content' => Color::Cyan[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Cyan[950],
             ],
         ],
         'sky' => [
             'light' => [
-                'accent' => Color::Sky[600],
-                'accent-content' => Color::Sky[600],
+                'accent' => Color::Sky[700],
+                'accent-content' => Color::Sky[700],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Sky[600],
+                'accent' => Color::Sky[400],
                 'accent-content' => Color::Sky[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Sky[950],
             ],
         ],
         'blue' => [
             'light' => [
-                'accent' => Color::Blue[500],
+                'accent' => Color::Blue[600],
                 'accent-content' => Color::Blue[600],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Blue[500],
+                'accent' => Color::Blue[400],
                 'accent-content' => Color::Blue[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Blue[950],
             ],
         ],
         'indigo' => [
@@ -231,26 +244,26 @@ final class ThemeData extends BaseData
         ],
         'violet' => [
             'light' => [
-                'accent' => Color::Violet[500],
+                'accent' => Color::Violet[600],
                 'accent-content' => Color::Violet[600],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Violet[500],
+                'accent' => Color::Violet[400],
                 'accent-content' => Color::Violet[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Violet[950],
             ],
         ],
         'purple' => [
             'light' => [
-                'accent' => Color::Purple[500],
+                'accent' => Color::Purple[600],
                 'accent-content' => Color::Purple[600],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Purple[500],
+                'accent' => Color::Purple[400],
                 'accent-content' => Color::Purple[300],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Purple[950],
             ],
         ],
         'fuchsia' => [
@@ -279,14 +292,14 @@ final class ThemeData extends BaseData
         ],
         'rose' => [
             'light' => [
-                'accent' => Color::Rose[500],
-                'accent-content' => Color::Rose[500],
+                'accent' => Color::Rose[700],
+                'accent-content' => Color::Rose[700],
                 'accent-foreground' => 'oklch(1 0 0)',
             ],
             'dark' => [
-                'accent' => Color::Rose[500],
+                'accent' => Color::Rose[400],
                 'accent-content' => Color::Rose[400],
-                'accent-foreground' => 'oklch(1 0 0)',
+                'accent-foreground' => Color::Rose[950],
             ],
         ],
     ];
@@ -310,24 +323,7 @@ final class ThemeData extends BaseData
     protected function generate(): void
     {
         $accent = $this->themeSettings->accent;
-        if (! isset(self::THEMES[$accent])) {
-            $primaryColor = FilamentColor::getColors()['cachet'];
-
-            $theme = [
-                'light' => [
-                    'accent' => $primaryColor[500],
-                    'accent-content' => $primaryColor[500],
-                    'accent-foreground' => 'oklch(1 0 0)',
-                ],
-                'dark' => [
-                    'accent' => $primaryColor[500],
-                    'accent-content' => $primaryColor[400],
-                    'accent-foreground' => $primaryColor[950],
-                ],
-            ];
-        } else {
-            $theme = self::THEMES[$accent];
-        }
+        $theme = self::THEMES[$accent] ?? self::THEMES['cachet'];
 
         if ($this->themeSettings->accent_pairing) {
             $pairing = self::matchPairing($accent);
@@ -344,6 +340,12 @@ final class ThemeData extends BaseData
     protected function compileCss(array $theme, string $pairing): string
     {
         $pairingColor = Color::all()[$pairing] ?? Color::all()[self::DEFAULT_PAIRING];
+
+        // Keep the light canvas neutral and reserve slate for the automatic dark pairing.
+        if ($this->themeSettings->accent === 'cachet' && $this->themeSettings->accent_pairing) {
+            $pairingColor[50] = '#fafafa';
+            $pairingColor[900] = '#101828';
+        }
 
         $this->lightColors = [
             'accent' => $theme['light']['accent'],
