@@ -5,6 +5,7 @@ use Cachet\Enums\ThemeModeEnum;
 use Cachet\Models\Component;
 use Cachet\Models\Metric;
 use Cachet\Settings\AppSettings;
+use Cachet\Settings\MailSettings;
 use Cachet\Settings\ThemeSettings;
 
 it('keeps the metric area translucent beneath the line', function () {
@@ -55,6 +56,19 @@ it('matches uptime bars to the corresponding component indicators in both themes
         ->click('[data-theme-toggle]')
         ->assertScript("document.documentElement.classList.contains('dark')")
         ->assertScript($matchingColours);
+});
+
+it('fits all header actions on a narrow status page', function () {
+    $settings = app(MailSettings::class);
+    $settings->allow_subscribers = true;
+    $settings->save();
+
+    visit(route('cachet.status-page'))
+        ->resize(320, 700)
+        ->assertVisible('[data-slot="subscribe"]')
+        ->assertVisible('[data-theme-toggle]')
+        ->assertVisible('[data-slot="dashboard"]')
+        ->assertScript('document.documentElement.scrollWidth === window.innerWidth');
 });
 
 it('shows the theme toggle and follows the system preference by default', function () {
