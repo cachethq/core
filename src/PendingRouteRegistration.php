@@ -76,7 +76,9 @@ class PendingRouteRegistration
 
     private function registerEmailVerificationRoutes(): void
     {
-        Route::middleware('auth')->group(function () {
+        // The web group provides the session and cookie middleware the auth
+        // middleware reads, without it even a logged-in user looks like a guest.
+        Route::middleware(['web', 'auth'])->group(function () {
             Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
                 ->middleware(['signed', 'throttle:6,1'])
                 ->name('verification.verify');
