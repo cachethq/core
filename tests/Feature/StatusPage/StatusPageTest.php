@@ -21,6 +21,7 @@ use Cachet\View\RenderHook;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Workbench\App\User;
 
@@ -501,13 +502,47 @@ it('counts only affected intervals when a fixed incident reopens', function () {
         ->assertSeeInOrder(['Sep 25, 2026: Major outage', 'Sep 27, 2026: Operational', 'Sep 30, 2026: Major outage']);
 });
 
+it('shows the demo login between the status summary and services', function (bool $showUptime, string $services) {
+    config(['cachet.demo_mode' => true, 'cachet.dashboard_path' => 'admin']);
+    $settings = app(AppSettings::class);
+    $settings->about = 'Old description';
+    $settings->show_about = false;
+    $settings->save();
+
+    $this->seed(DatabaseSeeder::class);
+    expect($settings->refresh()->about)->toBeNull();
+
+    $settings->about = 'Service notices';
+    $settings->display_system_status = $showUptime;
+    $settings->save();
+
+    $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSeeInOrder(['data-component="status-summary"', 'Try Cachet', 'data-component="'.$services.'"', 'Service notices'], escape: false)
+        ->assertSeeText('test@test.com')
+        ->assertSeeText('test123')
+        ->assertSee('href="/admin"', escape: false);
+})->with([
+    'uptime chart' => [true, 'system-status'],
+    'compact list' => [false, 'component-list'],
+]);
+
 it('shows a full 90 days of uptime with recovered outages after a demo reset', function () {
     $this->travelTo(Carbon::parse('2026-11-30 12:00:00'));
+    config(['cachet.uploads.disk' => 'demo']);
+    $disk = Storage::fake('demo');
     $this->seed(DatabaseSeeder::class);
+    expect($disk->get('demo/branding/acme-demo.svg'))->toContain('Cachet Demo');
     $this->seed(DatabaseSeeder::class);
 
     $page = $this->get(route('cachet.status-page'))
         ->assertOk()
+        ->assertSee('ACME Status')
+        ->assertSee($disk->url('demo/branding/acme-demo.svg'))
+        ->assertSee('Delayed project exports')
+        ->assertDontSee('data-component="about"', escape: false)
+        ->assertDontSee('test@test.com')
+        ->assertDontSee('test123')
         ->assertSee('data-component="system-status"', escape: false)
         ->assertDontSee('No data')
         ->assertDontSee('100.00% uptime')
@@ -515,7 +550,7 @@ it('shows a full 90 days of uptime with recovered outages after a demo reset', f
 
     expect(substr_count($page, 'aria-label="Sep 2, 2026: Operational"'))->toBe(5) // Four components and their group summary.
         ->and(substr_count($page, 'Status changed to Operational.'))->toBeGreaterThanOrEqual(12)
-        ->and(substr_count($page, 'aria-label="Nov 30, 2026: Operational"'))->toBe(3); // Only the existing documentation incident affects today.
+        ->and(substr_count($page, 'aria-label="Nov 30, 2026: Operational"'))->toBe(3); // Only the dashboard is affected today.
 });
 
 it('includes incident and maintenance events with their standard icons', function () {

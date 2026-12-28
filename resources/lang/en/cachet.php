@@ -1,6 +1,18 @@
 <?php
 
 return [
+    'demo' => [
+        'title' => 'Try Cachet',
+        'sponsor' => 'Sponsor Cachet',
+        'description' => 'This is a live demo of Cachet, an open-source status page system. Sign in to manage ACME’s status page, report incidents and schedule maintenance.',
+        'reset' => 'Changes are public and reset every 30 minutes.',
+        'email' => 'Email',
+        'password' => 'Password',
+        'copy' => 'Copy :field',
+        'copied' => 'Copied',
+        'manual_copy' => 'Text selected. Copy it manually.',
+        'dashboard' => 'Explore dashboard',
+    ],
     'support' => [
         'section_heading' => 'Support Cachet',
         'consider_supporting' => 'Please consider supporting Cachet via *GitHub Sponsors*.',

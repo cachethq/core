@@ -94,6 +94,11 @@
     [x-cloak] {
         display: none !important;
     }
+
+    /* Pass the selected page theme to the embedded demo SVG. */
+    .status-header img[src$='/demo/branding/acme-demo.svg'] {
+        @apply h-12 scheme-light dark:scheme-dark;
+    }
 }
 
 @utility status-page-link {

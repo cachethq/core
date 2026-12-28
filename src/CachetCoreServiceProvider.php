@@ -29,6 +29,7 @@ use Cachet\Settings\MailSettings;
 use Cachet\View\Components\Cachet as StatusPage;
 use Cachet\View\Components\StatusBar;
 use Cachet\View\Composers\MailThemeComposer;
+use Cachet\View\RenderHook;
 use Cachet\View\ViewManager;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -281,6 +282,15 @@ class CachetCoreServiceProvider extends ServiceProvider
         view()->share('appSettings', app(AppSettings::class));
         view()->composer('cachet::mail.*', MailThemeComposer::class);
         Blade::componentNamespace('Cachet\\View\\Components', 'cachet');
+
+        $this->callAfterResolving(ViewManager::class, static function (ViewManager $views): void {
+            if (Cachet::demoMode()) {
+                $views->registerRenderHook(
+                    RenderHook::STATUS_PAGE_STATUS_SUMMARY_AFTER,
+                    static fn (): string => view('cachet::components.demo-callout')->render(),
+                );
+            }
+        });
 
         $this->callAfterResolving(Factory::class, function (Factory $factory) {
             $factory->add('cachet', [

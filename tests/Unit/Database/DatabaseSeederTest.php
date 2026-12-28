@@ -6,49 +6,49 @@ use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Enums\ResourceVisibilityEnum;
 use Cachet\Models\Incident;
 use Cachet\Models\Schedule;
-use Cachet\Models\Update;
 
 it('assigns affected components to the demo maintenance schedules', function () {
     $this->freezeSecond();
     $this->seed(DatabaseSeeder::class);
 
-    $documentationMaintenance = Schedule::query()
-        ->where('name', 'Documentation Maintenance')
+    $apiMaintenance = Schedule::query()
+        ->where('name', 'API upgrade')
         ->firstOrFail();
     $databaseUpgrade = Schedule::query()
-        ->where('name', 'Database Server Upgrade')
+        ->where('name', 'Dashboard database upgrade')
         ->firstOrFail();
 
-    expect($documentationMaintenance->components)
+    expect($apiMaintenance->components)
         ->toHaveCount(1)
-        ->first()->name->toBe('Cachet Documentation')
-        ->and($documentationMaintenance->updates->sole()->updated_at)->toBeLessThanOrEqual(now())
-        ->and($documentationMaintenance->components->first()->pivot->component_status)
+        ->first()->name->toBe('API')
+        ->and($apiMaintenance->updates->sole()->updated_at)->toBeLessThanOrEqual(now())
+        ->and($apiMaintenance->components->first()->pivot->component_status)
         ->toBe(ComponentStatusEnum::performance_issues)
         ->and($databaseUpgrade->components)
         ->toHaveCount(1)
-        ->first()->name->toBe('Cachet Website')
+        ->first()->name->toBe('Dashboard')
         ->and($databaseUpgrade->components->first()->pivot->component_status)
         ->toBe(ComponentStatusEnum::partial_outage);
 });
 
-it('seeds polished incident update copy', function () {
+it('ends each resolved demo incident when the fix was announced', function () {
     $this->seed(DatabaseSeeder::class);
 
-    $message = Update::query()
-        ->where('message', 'like', '%latest [blog post]%')
-        ->value('message');
+    $incidents = Incident::where('status', IncidentStatusEnum::fixed)->get();
 
-    expect($message)
-        ->toContain('For more information, read our latest [blog post]')
-        ->not->toContain('please you can read');
+    expect($incidents)->not->toBeEmpty();
+    foreach ($incidents as $incident) {
+        expect($incident->components)->not->toBeEmpty()
+            ->and($incident->status_changed_at)->toBeGreaterThan($incident->occurred_at)
+            ->toEqual($incident->updates->firstWhere('status', IncidentStatusEnum::fixed)->created_at);
+    }
 });
 
-it('seeds a public documentation incident', function () {
+it('seeds a public incident for delayed dashboard exports', function () {
     $this->seed(DatabaseSeeder::class);
 
     $incident = Incident::query()
-        ->where('name', 'Documentation Search Unavailable')
+        ->where('name', 'Delayed project exports')
         ->firstOrFail();
 
     expect($incident)
@@ -56,7 +56,7 @@ it('seeds a public documentation incident', function () {
         ->visible->toBe(ResourceVisibilityEnum::guest)
         ->and($incident->components)
         ->toHaveCount(1)
-        ->first()->name->toBe('Cachet Documentation')
+        ->first()->name->toBe('Dashboard')
         ->and($incident->components->first()->pivot->component_status)
-        ->toBe(ComponentStatusEnum::partial_outage);
+        ->toBe(ComponentStatusEnum::performance_issues);
 });
