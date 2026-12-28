@@ -12,6 +12,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\GridDirection;
 
 use function __;
 
@@ -82,26 +83,54 @@ class ManageCachet extends SettingsPage
                         Toggle::make('display_graphs')
                             ->label(__('cachet::settings.manage_cachet.toggles.display_graphs'))
                             ->helperText(__('cachet::settings.manage_cachet.toggles.display_graphs_helper')),
-                        Toggle::make('display_system_status')
+                        Toggle::make('enable_external_dependencies')
+                            ->label(__('cachet::settings.manage_cachet.toggles.enable_external_dependencies'))
+                            ->helperText(__('cachet::settings.manage_cachet.toggles.enable_external_dependencies_helper')),
+                        Toggle::make('dynamic_favicon')
+                            ->label(__('cachet::settings.manage_cachet.toggles.dynamic_favicon'))
+                            ->helperText(__('cachet::settings.manage_cachet.toggles.dynamic_favicon_helper')),
+                        Toggle::make('show_component_group_status')
+                            ->label(__('cachet::settings.manage_cachet.toggles.show_component_group_status'))
+                            ->helperText(__('cachet::settings.manage_cachet.toggles.show_component_group_status_helper')),
+                        Toggle::make('show_component_tags')
+                            ->label(__('cachet::settings.manage_cachet.toggles.show_component_tags'))
+                            ->helperText(__('cachet::settings.manage_cachet.toggles.show_component_tags_helper')),
+                    ]),
+
+                Section::make(__('cachet::settings.manage_cachet.homepage_layout'))
+                    ->schema([
+                        Radio::make('display_system_status')
                             ->label(__('cachet::settings.manage_cachet.toggles.display_system_status'))
-                            ->helperText(fn (Get $get) => __('cachet::settings.manage_cachet.toggles.'.($get('display_system_status') ? 'display_system_status_helper' : 'display_system_status_off_helper')))
-                            ->live()->columnSpanFull(),
+                            ->boolean()
+                            ->columns(2)
+                            ->gridDirection(GridDirection::Row)
+                            ->extraAttributes(['class' => 'cachet-layout-options'])
+                            ->options([
+                                1 => view('cachet::filament.pages.homepage-option', ['option' => 'uptime_charts']),
+                                0 => view('cachet::filament.pages.homepage-option', ['option' => 'component_list']),
+                            ])
+                            ->descriptions([
+                                1 => __('cachet::settings.manage_cachet.toggles.display_system_status_helper'),
+                                0 => __('cachet::settings.manage_cachet.toggles.display_system_status_off_helper'),
+                            ]),
                         Radio::make('active_incidents_only')
                             ->label(__('cachet::settings.manage_cachet.homepage_incidents'))
                             ->boolean()
+                            ->columns(2)
+                            ->gridDirection(GridDirection::Row)
+                            ->extraAttributes(['class' => 'cachet-layout-options'])
                             ->options([
-                                0 => __('cachet::settings.manage_cachet.timeline'),
-                                1 => __('cachet::settings.manage_cachet.active_only'),
+                                0 => view('cachet::filament.pages.homepage-option', ['option' => 'timeline']),
+                                1 => view('cachet::filament.pages.homepage-option', ['option' => 'active_only']),
                             ])
                             ->descriptions([
                                 0 => __('cachet::settings.manage_cachet.timeline_description'),
                                 1 => __('cachet::settings.manage_cachet.active_only_description'),
                             ])
-                            ->live()->columnSpanFull()
-                            ->visible(fn (Get $get): bool => $get('display_system_status') === true),
+                            ->live(),
                         Section::make(__('cachet::settings.manage_cachet.timeline_settings'))
                             ->columns(2)->columnSpanFull()
-                            ->hidden(fn (Get $get): bool => $get('display_system_status') && (bool) $get('active_incidents_only'))
+                            ->hidden(fn (Get $get): bool => (bool) $get('active_incidents_only'))
                             ->schema([
                                 TextInput::make('incident_days')
                                     ->numeric()
@@ -126,18 +155,6 @@ class ManageCachet extends SettingsPage
                                         ->hidden(fn (Get $get): bool => $get('recent_incidents_only') !== true),
                                 ]),
                             ]),
-                        Toggle::make('enable_external_dependencies')
-                            ->label(__('cachet::settings.manage_cachet.toggles.enable_external_dependencies'))
-                            ->helperText(__('cachet::settings.manage_cachet.toggles.enable_external_dependencies_helper')),
-                        Toggle::make('dynamic_favicon')
-                            ->label(__('cachet::settings.manage_cachet.toggles.dynamic_favicon'))
-                            ->helperText(__('cachet::settings.manage_cachet.toggles.dynamic_favicon_helper')),
-                        Toggle::make('show_component_group_status')
-                            ->label(__('cachet::settings.manage_cachet.toggles.show_component_group_status'))
-                            ->helperText(__('cachet::settings.manage_cachet.toggles.show_component_group_status_helper')),
-                        Toggle::make('show_component_tags')
-                            ->label(__('cachet::settings.manage_cachet.toggles.show_component_tags'))
-                            ->helperText(__('cachet::settings.manage_cachet.toggles.show_component_tags_helper')),
                     ]),
 
                 Section::make(__('cachet::settings.manage_cachet.api_settings_title'))

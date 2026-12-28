@@ -32,14 +32,14 @@
             </ul>
         @endif
 
-        @if ($lastUpdated || $events !== null)
+        @if ($lastUpdated || ($showHistory && $events !== null))
             <div @class(['flex flex-wrap items-center gap-x-2 gap-y-1 px-4 text-xs sm:gap-x-4', 'border-t border-zinc-900/5 py-2 dark:border-white/10' => $events?->isNotEmpty(), 'pt-1.5 pb-2.5 sm:text-sm' => ! $events?->isNotEmpty()])>
                 @if ($lastUpdated)
                     <span data-slot="last-updated" class="text-zinc-600 dark:text-(--status-muted)">
                         {{ __('cachet::component.last_updated', ['timestamp' => $lastUpdated->diffForHumans()]) }}
                     </span>
                 @endif
-                @if ($events !== null)
+                @if ($showHistory && $events !== null)
                     <a href="{{ route('cachet.status-page.history') }}" class="ml-auto inline-flex min-h-6 items-center gap-1 font-medium text-zinc-700 underline underline-offset-2 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100">
                         {{ __('cachet::history.title') }}
                         <x-heroicon-m-arrow-right class="hidden size-3.5 sm:block" aria-hidden="true" />

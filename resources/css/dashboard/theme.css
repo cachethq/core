@@ -217,6 +217,32 @@ a.fi-wi-stats-overview-stat:hover {
     @apply rounded-lg font-semibold;
 }
 
+.cachet-layout-options.fi-fo-radio > label {
+    @apply relative cursor-pointer self-stretch rounded-xl border border-gray-200 p-3 transition-colors hover:border-gray-400 dark:border-gray-700 dark:hover:border-gray-500;
+
+    & > input {
+        @apply sr-only;
+    }
+
+    & > .fi-fo-radio-label-text {
+        @apply w-full content-start gap-1;
+    }
+
+    &:has(:focus-visible) {
+        @apply outline-2 outline-offset-4 outline-primary-500;
+    }
+
+    &:has(:checked) {
+        @apply border-primary-600 dark:border-primary-400;
+
+        &::after {
+            @apply absolute -top-2 -end-2 size-6 rounded-full bg-primary-600 bg-center bg-no-repeat shadow-sm;
+            content: '';
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8l3 3 7-7'/%3E%3C/svg%3E");
+        }
+    }
+}
+
 /* Match the default status-page accent without recoloring toggle buttons. */
 .fi-btn.fi-color-primary:not(.fi-outlined, label, [aria-pressed]) {
     background-color: var(--primary-500);

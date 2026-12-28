@@ -115,20 +115,30 @@ it('prioritises outages over concurrent maintenance in the combined summary', fu
     expect(substr_count($chips, 'Search'))->toBe(1);
 });
 
-it('shows the timeline when system status is off despite the saved active-only preference', function () {
-    $settings = app(AppSettings::class);
-    $settings->display_system_status = false;
-    $settings->active_incidents_only = true;
-    $settings->save();
+it('shows active incidents and ongoing maintenance above the component list', function () {
+    AppSettings::fake(['display_system_status' => false, 'active_incidents_only' => true]);
 
+    Component::factory()->create(['name' => 'Public API']);
+    Incident::factory()->create(['name' => 'Slow queries']);
     Incident::factory()->create(['name' => 'Pinned postmortem', 'status' => IncidentStatusEnum::fixed, 'stickied' => true]);
+    Schedule::factory()->inProgress()->create(['name' => 'Index rebuild']);
 
     $this->get(route('cachet.status-page'))->assertOk()
-        ->assertSee('Recent incidents')
-        ->assertSee('Pinned postmortem')
-        ->assertSee('Incident history')
-        ->assertDontSee('Active incidents');
+        ->assertSeeTextInOrder(['Slow queries', 'Index rebuild', 'Incident history', 'Public API'])
+        ->assertDontSee('Pinned postmortem')
+        ->assertDontSee('Recent incidents');
 });
+
+it('summarises ongoing incidents outside the timeline window in both layouts', function (bool $charts) {
+    AppSettings::fake(['display_system_status' => $charts, 'active_incidents_only' => false, 'incident_days' => 7]);
+
+    Component::factory()->create(['name' => 'Public API']);
+    Incident::factory()->create(['name' => 'Long-running outage', 'occurred_at' => now()->subMonths(3)]);
+    Incident::factory()->create(['name' => 'Resolved outage', 'status' => IncidentStatusEnum::fixed]);
+
+    $this->get(route('cachet.status-page'))->assertOk()
+        ->assertSeeTextInOrder(['Long-running outage', 'Ongoing for', 'Public API', 'Recent incidents', 'Resolved outage']);
+})->with([true, false]);
 
 it('shows current incident impact alongside the timeline and overall status', function () {
     $settings = app(AppSettings::class);
@@ -298,9 +308,9 @@ it('can hide the site name and about content without changing status page metada
         ->assertSee('<meta name="description" content="A private production system." />', escape: false);
 });
 
-it('shows the site name once when it is enabled', function () {
+it('shows the site name once when it is enabled', function (bool $charts) {
     $settings = app(AppSettings::class);
-    $settings->display_system_status = false;
+    $settings->display_system_status = $charts;
     $settings->name = 'Acme Status';
     $settings->show_site_name = true;
     $settings->show_about = false;
@@ -310,7 +320,7 @@ it('shows the site name once when it is enabled', function () {
     $body = Str::after($response->getContent(), '<body');
 
     expect(substr_count($body, 'Acme Status'))->toBe(1);
-});
+})->with([true, false]);
 
 it('uses a logical heading hierarchy for components', function () {
     AppSettings::fake(['display_system_status' => false]);
@@ -739,6 +749,7 @@ function systemStatusGroupPattern(ComponentGroup $group, bool $open): string
 it('renders stable theme attributes on the status page', function () {
     $settings = app(AppSettings::class);
     $settings->display_system_status = false;
+    $settings->active_incidents_only = false;
     $settings->about = 'Service status and uptime.';
     $settings->show_about = true;
     $settings->save();
@@ -941,9 +952,9 @@ it('shows stickied incidents at the top of the timeline', function () {
 
     $response = $this->get(route('cachet.status-page'))
         ->assertOk()
-        ->assertSeeInOrder(['Pinned incident', 'Recent incident']);
+        ->assertSeeInOrder(['Recent incidents', 'Pinned incident', 'Recent incident']);
 
-    expect(substr_count($response->getContent(), 'Pinned incident'))->toBe(1);
+    expect(substr_count(Str::after($response->getContent(), 'data-component="incident-timeline"'), 'Pinned incident'))->toBe(1);
 });
 
 it('does not render a dynamic favicon when the setting is disabled', function () {

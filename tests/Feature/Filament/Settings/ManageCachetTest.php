@@ -69,9 +69,12 @@ it('saves the system status display setting', function () {
         ->assertHasNoFormErrors();
 
     livewire(ManageCachet::class)
-        ->fillForm(['display_system_status' => false])
-        ->assertFormFieldIsHidden('active_incidents_only')
+        ->fillForm(['display_system_status' => '0'])
+        ->assertFormFieldIsVisible('active_incidents_only')
+        ->assertFormFieldIsHidden('incident_days')
+        ->fillForm(['active_incidents_only' => '0'])
         ->assertFormFieldIsVisible('incident_days')
+        ->fillForm(['active_incidents_only' => '1'])
         ->call('save')
         ->assertHasNoFormErrors();
 

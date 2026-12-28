@@ -39,7 +39,7 @@ class StatusPageController
             'maintenanceInProgress' => $maintenanceInProgress,
 
             'display_graphs' => $this->appSettings->display_graphs,
-            'activeIncidents' => $this->appSettings->display_system_status && $this->appSettings->active_incidents_only ? Incident::query()
+            'activeIncidents' => Incident::query()
                 ->viewableBy($authenticated)
                 ->unresolved()
                 ->with([
@@ -48,7 +48,7 @@ class StatusPageController
                 ])
                 ->orderByRaw('COALESCE(occurred_at, created_at) DESC')
                 ->orderByDesc('id')
-                ->get() : null,
+                ->get(),
         ]);
     }
 

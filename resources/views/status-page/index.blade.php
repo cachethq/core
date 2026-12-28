@@ -3,11 +3,12 @@
 
     @php($appSettings = app(\Cachet\Settings\AppSettings::class))
     @php($siteName = $appSettings->name ?: config('cachet.title', 'Cachet'))
+    @php($summaryMaintenance = $appSettings->active_incidents_only ? $maintenanceInProgress : null)
 
     <main data-slot="main" class="status-page container mx-auto flex max-w-5xl flex-col gap-4 px-4 py-5 sm:gap-6 sm:px-6 sm:py-10 lg:px-8">
-        @if ($appSettings->display_system_status)
-            <x-cachet::status-bar :is-heading="true"
-                :active-incidents="$activeIncidents" :maintenance="$maintenanceInProgress" class="status-card" />
+        @if ($appSettings->display_system_status && ! $appSettings->show_site_name)
+            <x-cachet::status-bar :is-heading="true" class="status-card"
+                :active-incidents="$activeIncidents" :maintenance="$summaryMaintenance" :show-history="$appSettings->active_incidents_only" />
         @else
             <section data-component="status-overview" class="status-overview relative">
                 @if ($appSettings->show_site_name)
@@ -16,13 +17,16 @@
                     </div>
                 @endif
 
-                <x-cachet::status-bar :is-heading="! $appSettings->show_site_name" />
+                <x-cachet::status-bar :is-heading="! $appSettings->show_site_name"
+                    :active-incidents="$activeIncidents" :maintenance="$summaryMaintenance" :show-history="$appSettings->active_incidents_only" />
 
-                <x-cachet::component-groups />
+                @unless ($appSettings->display_system_status)
+                    <x-cachet::component-groups />
+                @endunless
             </section>
         @endif
 
-        @if ($activeIncidents === null && $maintenanceInProgress->isNotEmpty())
+        @if (! $appSettings->active_incidents_only && $maintenanceInProgress->isNotEmpty())
             <x-cachet::schedules :schedules="$maintenanceInProgress" :in-progress="true" />
         @endif
 
@@ -40,9 +44,9 @@
             <x-cachet::schedules :schedules="$upcomingSchedules" />
         @endif
 
-        @if ($activeIncidents === null)
+        @unless ($appSettings->active_incidents_only)
             <x-cachet::incident-timeline />
-        @endif
+        @endunless
     </main>
 
     <x-cachet::footer />

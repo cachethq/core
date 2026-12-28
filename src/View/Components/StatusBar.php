@@ -19,6 +19,7 @@ class StatusBar extends ViewComponent
         public readonly bool $isHeading = false,
         private readonly ?Collection $activeIncidents = null,
         private readonly ?Collection $maintenance = null,
+        public readonly bool $showHistory = true,
     ) {
         //
     }
