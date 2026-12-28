@@ -129,6 +129,7 @@ it('counts published maintenance and its updates but ignores scheduled publicati
     expect((new Status)->lastUpdated())->toEqual($schedule->updated_at);
 
     $update = Update::factory()->forSchedule($schedule)->create(['updated_at' => now()->subMinutes(5)]);
+    Update::factory()->forSchedule($schedule)->create(['updated_at' => now()->addMinutes(36)]);
 
     expect((new Status)->lastUpdated())->toEqual($update->updated_at);
 });

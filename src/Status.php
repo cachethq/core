@@ -101,7 +101,7 @@ class Status
     }
 
     /**
-     * Get the latest change to a visible component, incident or maintenance notice.
+     * Get the latest visible change up to now, ignoring future timestamps.
      *
      * Linking a component to an incident does not touch the component itself, so
      * incidents and their updates are considered too. Otherwise the status page
@@ -111,25 +111,19 @@ class Status
     public function lastUpdated(): ?CarbonInterface
     {
         return collect([
-            $this->componentQuery()
-                ->latest('updated_at')
-                ->value('updated_at'),
-            Incident::query()
-                ->viewableBy($this->viewerAuthenticated ?? false)
-                ->latest('updated_at')
-                ->value('updated_at'),
-            Schedule::query()->published()->latest('updated_at')->value('updated_at'),
+            $this->componentQuery(),
+            Incident::query()->viewableBy($this->viewerAuthenticated ?? false),
+            Schedule::query()->published(),
             Update::query()
                 ->where('updateable_type', (new Schedule)->getMorphClass())
-                ->whereIn('updateable_id', Schedule::query()->published()->select('id'))
-                ->latest('updated_at')
-                ->value('updated_at'),
+                ->whereIn('updateable_id', Schedule::query()->published()->select('id')),
             Update::query()
                 ->where('updateable_type', (new Incident)->getMorphClass())
-                ->whereIn('updateable_id', Incident::query()->viewableBy($this->viewerAuthenticated ?? false)->select('id'))
-                ->latest('updated_at')
-                ->value('updated_at'),
-        ])->filter()->max();
+                ->whereIn('updateable_id', Incident::query()->viewableBy($this->viewerAuthenticated ?? false)->select('id')),
+        ])->max(fn (Builder $query): ?CarbonInterface => $query
+            ->whereNowOrPast('updated_at')
+            ->latest('updated_at')
+            ->value('updated_at'));
     }
 
     /**

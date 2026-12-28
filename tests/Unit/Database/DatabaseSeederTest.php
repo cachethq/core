@@ -9,6 +9,7 @@ use Cachet\Models\Schedule;
 use Cachet\Models\Update;
 
 it('assigns affected components to the demo maintenance schedules', function () {
+    $this->freezeSecond();
     $this->seed(DatabaseSeeder::class);
 
     $documentationMaintenance = Schedule::query()
@@ -21,6 +22,7 @@ it('assigns affected components to the demo maintenance schedules', function () 
     expect($documentationMaintenance->components)
         ->toHaveCount(1)
         ->first()->name->toBe('Cachet Documentation')
+        ->and($documentationMaintenance->updates->sole()->updated_at)->toBeLessThanOrEqual(now())
         ->and($documentationMaintenance->components->first()->pivot->component_status)
         ->toBe(ComponentStatusEnum::performance_issues)
         ->and($databaseUpgrade->components)

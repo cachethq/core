@@ -76,8 +76,6 @@ This scheduled maintenance period has been pushed back by one hour.
 EOF
                 ,
                 'user_id' => $user->id,
-                'created_at' => $timestamp = $schedule->created_at->addMinutes(45),
-                'updated_at' => $timestamp,
             ]);
 
             $schedule->updates()->save($update);
