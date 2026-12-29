@@ -81,7 +81,7 @@ it('only shows published unresolved incidents on the homepage in active mode', f
         ->assertDontSee('Members-only incident')
         ->assertDontSee('Recent incidents');
 
-    expect(substr_count($response->getContent(), 'href="'.route('cachet.status-page.history').'"'))->toBe(1);
+    expect(substr_count(Str::after($response->getContent(), '</header>'), 'href="'.route('cachet.status-page.history').'"'))->toBe(1);
 });
 
 it('prioritises outages over concurrent maintenance in the combined summary', function () {

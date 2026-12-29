@@ -8,6 +8,23 @@ use Cachet\Settings\AppSettings;
 use Cachet\Settings\MailSettings;
 use Cachet\Settings\ThemeSettings;
 
+it('summarises only the selected metric period and distinguishes zero from missing data', function () {
+    app(AppSettings::class)->fill(['display_graphs' => true])->save();
+    $metric = Metric::factory()->create(['display_chart' => true, 'places' => 1]);
+    $metric->metricPoints()->forceCreate(['value' => 15, 'created_at' => now()->subHours(3)]);
+    $metric->metricPoints()->forceCreate(['value' => 0, 'created_at' => now()->subHours(2)]);
+    $metric->metricPoints()->forceCreate(['value' => 60, 'created_at' => now()->subDays(2)]);
+
+    visit(route('cachet.status-page'))
+        ->assertSeeIn('[data-slot="latest"]', '0.0')
+        ->assertSeeIn('[data-slot="average"]', '7.5')
+        ->click('Week')
+        ->assertSeeIn('[data-slot="average"]', '25.0')
+        ->click('Last hour')
+        ->assertSee('No measurements in this period.')
+        ->assertMissing('[data-slot="average"]');
+});
+
 it('keeps the metric area translucent beneath the line', function () {
     $settings = app(AppSettings::class);
     $settings->display_graphs = true;
@@ -64,7 +81,12 @@ it('fits all header actions on a narrow status page', function () {
     $settings->save();
 
     visit(route('cachet.status-page'))
+        ->resize(1200, 800)
+        ->assertVisible('header a[href$="/history"]')
+        ->assertMissing('main a[href$="/history"]')
         ->resize(320, 700)
+        ->assertMissing('header a[href$="/history"]')
+        ->assertVisible('main a[href$="/history"]')
         ->assertVisible('[data-slot="subscribe"]')
         ->assertVisible('[data-theme-toggle]')
         ->assertVisible('[data-slot="dashboard"]')

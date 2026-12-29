@@ -36,7 +36,7 @@ function getThemeColors() {
         fontColor,
         mutedColor,
         gridColor,
-        fillColor: `color-mix(in srgb, ${accent} 12%, transparent)`,
+        fillColor: `color-mix(in srgb, ${accent} 8%, transparent)`,
         borderColor: accent,
     }
 }
@@ -46,15 +46,6 @@ function getTooltipColors() {
     const color = getCssVar('--status-tooltip-fg')
 
     return { backgroundColor: getCssVar('--status-tooltip-bg'), titleColor: color, bodyColor: color }
-}
-
-function getTimeUnit(period, metricView) {
-    if (period === metricView.last_hour) return 'minute'
-    if (period === metricView.today) return 'hour'
-    if (period === metricView.week) return 'week'
-    if (period === metricView.month) return 'month'
-
-    return 'day'
 }
 
 window.cachetMetricChart = function () {
@@ -67,6 +58,15 @@ window.cachetMetricChart = function () {
     this.points[1] = metricPoints.filter((point) => point.x >= previous24Hours)
     this.points[2] = metricPoints.filter((point) => point.x >= previous7Days)
     this.points[3] = metricPoints.filter((point) => point.x >= previous30Days)
+
+    const places = Math.max(0, Math.min(20, this.metric.places ?? 2))
+    const format = new Intl.NumberFormat(undefined, { minimumFractionDigits: places, maximumFractionDigits: places })
+    const updateSummary = () => {
+        const points = this.points[this.period]
+        this.latest = points.length ? format.format(points.at(-1).y) : null
+        this.average = points.length ? format.format(points.reduce((sum, point) => sum + point.y, 0) / points.length) : null
+    }
+    updateSummary()
 
     let themeColors = getThemeColors()
     const chart = new Chart(this.$refs.canvas, {
@@ -81,7 +81,7 @@ window.cachetMetricChart = function () {
                     borderColor: themeColors.borderColor,
                     borderWidth: 2,
                     tension: 0.35,
-                    pointRadius: 0,
+                    pointRadius: (context) => (context.dataset.data.length === 1 ? 3 : 0),
                     pointHoverRadius: 5,
                     pointHoverBackgroundColor: themeColors.borderColor,
                     pointHoverBorderColor: '#fff',
@@ -90,6 +90,7 @@ window.cachetMetricChart = function () {
             ],
         },
         options: {
+            animation: false,
             responsive: true,
             maintainAspectRatio: false,
             interaction: { intersect: false, mode: 'index' },
@@ -106,10 +107,10 @@ window.cachetMetricChart = function () {
             },
             scales: {
                 x: {
-                    type: 'timeseries',
+                    type: 'time',
                     border: { display: false },
                     grid: { display: false },
-                    ticks: { color: themeColors.mutedColor, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 16 },
+                    ticks: { color: themeColors.mutedColor, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 16, maxTicksLimit: 8 },
                 },
                 y: {
                     border: { display: false },
@@ -121,8 +122,8 @@ window.cachetMetricChart = function () {
     })
 
     this.$watch('period', () => {
+        updateSummary()
         chart.data.datasets[0].data = this.points[this.period]
-        chart.options.scales.x.time.unit = getTimeUnit(this.period, this.metricView)
         chart.update()
     })
 

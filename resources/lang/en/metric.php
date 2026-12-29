@@ -43,6 +43,7 @@ return [
     ],
     'sum_label' => 'Sum',
     'average_label' => 'Average',
+    'empty_period' => 'No measurements in this period.',
     'description_label' => 'About :metric',
     'chart_label' => ':metric chart',
     'view_labels' => [
