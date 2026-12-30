@@ -940,6 +940,44 @@ it('uses a neutral timeline heading for ongoing incidents in an earlier period',
         ->assertDontSeeText('Vergangene Vorfälle');
 });
 
+it('translates the affected components label of incidents', function () {
+    AppSettings::fake(['locale' => 'de', 'active_incidents_only' => false]);
+
+    $api = Component::factory()->create(['name' => 'API']);
+    $website = Component::factory()->create(['name' => 'Website']);
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating, 'occurred_at' => now()->subMinutes(15)]);
+    $incident->components()->attach([$api->id, $website->id], [
+        'component_status' => ComponentStatusEnum::major_outage,
+    ]);
+
+    $this->get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSeeTextInOrder([
+            'Seit 15 Minuten',
+            'Betroffene Komponenten: API und Website',
+            'Betroffene Komponenten: API und Website',
+        ]);
+
+    $this->get(route('cachet.status-page.history'))
+        ->assertOk()
+        ->assertSeeText('Betroffene Komponenten: API und Website');
+});
+
+it('translates the reported label of incidents with updates', function () {
+    AppSettings::fake(['locale' => 'de']);
+
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating]);
+    $incident->updates()->create([
+        'message' => 'We have identified the issue.',
+        'status' => IncidentStatusEnum::identified,
+    ]);
+
+    $this->get(route('cachet.status-page.incident', $incident))
+        ->assertOk()
+        ->assertSee('Gemeldet')
+        ->assertDontSee('Reported');
+});
+
 it('does not error when the from query parameter is malformed', function () {
     AppSettings::fake(['active_incidents_only' => false]);
 

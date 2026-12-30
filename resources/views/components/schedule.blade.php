@@ -55,7 +55,7 @@
             </div>
             @if (! $isDetail && $schedule->components->isNotEmpty())
                 <span data-slot="affected-components" class="text-xs wrap-anywhere text-zinc-600 dark:text-zinc-400">
-                    {{ __('cachet::system_status.affects', ['components' => $schedule->components->pluck('name')->join(', ')]) }}
+                    {{ __('cachet::system_status.affects', ['components' => $schedule->components->pluck('name')->join(', ', ' '.__('cachet::cachet.and').' ')]) }}
                 </span>
             @endif
             @unless ($isDetail)

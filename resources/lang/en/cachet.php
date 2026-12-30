@@ -33,6 +33,7 @@ return [
     'duration_later' => ':duration later',
     'updates' => 'Updates',
     'rss_feed' => ':name RSS feed',
+    'and' => 'and',
     'theme' => [
         'label' => 'Theme: :mode',
         'auto' => 'System',

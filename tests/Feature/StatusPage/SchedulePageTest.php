@@ -7,6 +7,7 @@ use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Models\Component;
 use Cachet\Models\Schedule;
 use Cachet\Models\Update;
+use Cachet\Settings\AppSettings;
 
 use function Pest\Laravel\get;
 
@@ -46,6 +47,25 @@ it('measures maintenance updates from publication rather than the planned start'
     get(route('cachet.status-page.schedule', $schedule))
         ->assertOk()
         ->assertSeeInOrder(['35 minutes later', 'Preparation started.', '1 minute after notice was published', 'Window confirmed.']);
+});
+
+it('translates the affected components label', function () {
+    AppSettings::fake(['locale' => 'de']);
+
+    $database = Component::factory()->create(['name' => 'Database']);
+    $website = Component::factory()->create(['name' => 'Website']);
+    $schedule = Schedule::factory()->create(['scheduled_at' => now()->addDay()]);
+    $schedule->components()->attach([$database->id, $website->id], [
+        'component_status' => ComponentStatusEnum::under_maintenance,
+    ]);
+
+    get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSeeText('Betroffene Komponenten: Database und Website');
+
+    get(route('cachet.status-page.schedule', ['schedule' => $schedule]))
+        ->assertOk()
+        ->assertSeeTextInOrder(['Betroffene Komponenten', 'Database', 'Website']);
 });
 
 it('links to schedules from the status page', function () {
