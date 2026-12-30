@@ -47,7 +47,8 @@ class AppAuthentication extends BaseAppAuthentication
     {
         return $action
             ->button()
-            ->modifyWizardUsing(function (Wizard $wizard) use ($action): Wizard {
+            // Inject the evaluating action, since Filament may mount a clone holding the arguments.
+            ->modifyWizardUsing(function (Wizard $wizard, Action $action): Wizard {
                 $wizard->hiddenHeader();
 
                 $steps = $wizard->getDefaultChildComponents();

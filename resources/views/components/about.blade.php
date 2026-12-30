@@ -7,7 +7,7 @@
         @endif
 
         @if ($showAbout && $about !== '')
-            <div data-slot="description" class="prose prose-zinc max-w-none dark:prose-invert
+            <div data-slot="description" class="prose prose-zinc max-w-none px-4 sm:px-6 dark:prose-invert
                         prose-headings:tracking-tight prose-headings:text-zinc-900 dark:prose-headings:text-zinc-100
                         prose-p:leading-relaxed prose-p:text-zinc-600 dark:prose-p:text-zinc-300
                         prose-a:font-medium prose-a:text-accent-content prose-a:underline prose-a:underline-offset-2

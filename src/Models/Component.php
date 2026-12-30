@@ -54,6 +54,7 @@ use Illuminate\Support\Str;
  * @method static Builder<static>|static enabled()
  * @method static Builder<static>|static outage()
  * @method static Builder<static>|static status(ComponentStatusEnum $status)
+ * @method static Builder<static>|static visibleTo(bool $authenticated)
  * @method static ComponentFactory factory($count = null, $state = [])
  */
 class Component extends Model implements Metable
@@ -147,6 +148,12 @@ class Component extends Model implements Metable
         return $this->incidents()->unresolved()->viewableBy(false)->latest();
     }
 
+    /** @return BelongsToMany<Incident, $this, IncidentComponent> */
+    public function statusPageIncidents(): BelongsToMany
+    {
+        return $this->incidents()->unresolved()->viewableBy(auth()->check())->latest();
+    }
+
     /**
      * Get the published maintenance windows currently in progress for the component.
      *
@@ -230,6 +237,16 @@ class Component extends Model implements Metable
     }
 
     /**
+     * Scope to components the current audience can see on the status page.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeViewableBy(Builder $query, bool $authenticated): void
+    {
+        $query->visibleTo($authenticated)->when($authenticated, fn (Builder $query) => $query->enabled());
+    }
+
+    /**
      * Scope to a specific status.
      */
     public function scopeStatus(Builder $query, ComponentStatusEnum $status): void
@@ -243,15 +260,28 @@ class Component extends Model implements Metable
     }
 
     /**
+     * Scope components to those visible to the current caller.
+     */
+    public function scopeVisibleTo(Builder $query, bool $authenticated): void
+    {
+        $visibleGroups = ComponentGroup::query()->visible($authenticated)->select('id');
+
+        $query
+            ->unless($authenticated, fn (Builder $query) => $query->where('enabled', true))
+            ->where(function (Builder $query) use ($visibleGroups): void {
+                $query->whereNull('component_group_id')
+                    ->orWhereIn('component_group_id', $visibleGroups);
+            });
+    }
+
+    /**
      * Get the latest unresolved incident affecting the component.
      *
      * Uses the eager-loaded relation when available to avoid a query per component.
      */
     public function latestUnresolvedIncident(): Attribute
     {
-        return Attribute::get(fn () => $this->relationLoaded('unresolvedIncidents')
-            ? $this->unresolvedIncidents->first()
-            : $this->unresolvedIncidents()->first())->shouldCache();
+        return Attribute::get(fn () => $this->activeIncidents()->first())->shouldCache();
     }
 
     /**
@@ -350,7 +380,7 @@ class Component extends Model implements Metable
     }
 
     /**
-     * The unresolved, publicly visible incidents affecting this component.
+     * Use the page audience only when explicitly loaded by the status page.
      *
      * Uses the eager-loaded relation when available to avoid a query per component.
      *
@@ -358,6 +388,10 @@ class Component extends Model implements Metable
      */
     protected function activeIncidents(): Collection
     {
+        if ($this->relationLoaded('statusPageIncidents')) {
+            return $this->getRelation('statusPageIncidents');
+        }
+
         return $this->relationLoaded('unresolvedIncidents')
             ? $this->unresolvedIncidents
             : $this->unresolvedIncidents()->get();
@@ -372,8 +406,8 @@ class Component extends Model implements Metable
             ResourceOrderColumnEnum::Id => $this->id,
             ResourceOrderColumnEnum::LastUpdated => $this->updated_at,
             ResourceOrderColumnEnum::Name => $this->name,
-            ResourceOrderColumnEnum::Manual => $this->order,
-            default => $this->latest_status->severity(),
+            ResourceOrderColumnEnum::Manual, null => $this->order,
+            ResourceOrderColumnEnum::Status => $this->latest_status->severity(),
         };
     }
 

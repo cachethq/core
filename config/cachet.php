@@ -260,12 +260,14 @@ return [
      |
      */
     'supported_locales' => [
+        'ar' => 'العربية',
         'de' => 'Deutsch (DE)',
         'de_AT' => 'Deutsch (AT)',
         'de_CH' => 'Deutsch (CH)',
         'en' => 'English',
         'en_GB' => 'English (UK)',
         'es_ES' => 'Spanish (ES)',
+        'fr' => 'Français',
         'ko' => '한국어',
         'nl' => 'Nederlands',
         'ph' => 'Filipino',

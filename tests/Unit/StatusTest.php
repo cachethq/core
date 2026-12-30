@@ -121,6 +121,19 @@ it('returns the most recent enabled component update timestamp', function () {
         ->toEqual($component->updated_at);
 });
 
+it('counts published maintenance and its updates but ignores scheduled publications', function () {
+    $this->freezeSecond();
+    $schedule = Schedule::factory()->published()->inProgress()->create(['updated_at' => now()->subMinutes(10)]);
+    Update::factory()->forSchedule(Schedule::factory()->scheduled()->create())->create();
+
+    expect((new Status)->lastUpdated())->toEqual($schedule->updated_at);
+
+    $update = Update::factory()->forSchedule($schedule)->create(['updated_at' => now()->subMinutes(5)]);
+    Update::factory()->forSchedule($schedule)->create(['updated_at' => now()->addMinutes(36)]);
+
+    expect((new Status)->lastUpdated())->toEqual($update->updated_at);
+});
+
 it('includes public incidents in the last updated timestamp', function () {
     Component::factory()->create([
         'enabled' => true,

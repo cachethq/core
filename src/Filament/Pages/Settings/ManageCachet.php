@@ -4,6 +4,7 @@ namespace Cachet\Filament\Pages\Settings;
 
 use Cachet\Settings\AppSettings;
 use Filament\Forms\Components\MarkdownEditor;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
@@ -11,6 +12,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\GridDirection;
 
 use function __;
 
@@ -44,14 +46,6 @@ class ManageCachet extends SettingsPage
                 ]),
 
                 Section::make(__('cachet::settings.manage_cachet.incident_settings_title'))->columns(3)->schema([
-                    TextInput::make('incident_days')
-                        ->numeric()
-                        ->label(__('cachet::settings.manage_cachet.incident_days_label'))
-                        ->helperText(__('cachet::settings.manage_cachet.incident_days_helper'))
-                        ->minValue(1)
-                        ->maxValue(3650)
-                        ->step(1),
-
                     TextInput::make('major_outage_threshold')
                         ->numeric()
                         ->label(__('cachet::settings.manage_cachet.major_outage_threshold_label'))
@@ -69,23 +63,6 @@ class ManageCachet extends SettingsPage
                         ->nullable()
                         ->step(1)
                         ->suffix(__('cachet::settings.manage_cachet.refresh_rate_label_input_suffix_seconds')),
-
-                    Grid::make(1)
-                        ->schema([
-                            Toggle::make('recent_incidents_only')
-                                ->label(__('cachet::settings.manage_cachet.toggles.recent_incidents_only'))
-                                ->helperText(__('cachet::settings.manage_cachet.toggles.recent_incidents_only_helper'))
-                                ->reactive(),
-                            TextInput::make('recent_incidents_days')
-                                ->numeric()
-                                ->label(__('cachet::settings.manage_cachet.toggles.recent_incidents_days'))
-                                ->helperText(__('cachet::settings.manage_cachet.toggles.recent_incidents_days_helper'))
-                                ->minValue(0)
-                                ->nullable()
-                                ->step(1)
-                                ->suffix(__('cachet::settings.manage_cachet.recent_incidents_days_suffix_days'))
-                                ->hidden(fn (Get $get) => $get('recent_incidents_only') !== true),
-                        ]),
                 ]),
 
                 Section::make(__('cachet::settings.manage_cachet.display_settings_title'))
@@ -106,15 +83,9 @@ class ManageCachet extends SettingsPage
                         Toggle::make('display_graphs')
                             ->label(__('cachet::settings.manage_cachet.toggles.display_graphs'))
                             ->helperText(__('cachet::settings.manage_cachet.toggles.display_graphs_helper')),
-                        Toggle::make('display_system_status')
-                            ->label(__('cachet::settings.manage_cachet.toggles.display_system_status'))
-                            ->helperText(__('cachet::settings.manage_cachet.toggles.display_system_status_helper')),
                         Toggle::make('enable_external_dependencies')
                             ->label(__('cachet::settings.manage_cachet.toggles.enable_external_dependencies'))
                             ->helperText(__('cachet::settings.manage_cachet.toggles.enable_external_dependencies_helper')),
-                        Toggle::make('only_disrupted_days')
-                            ->label(__('cachet::settings.manage_cachet.toggles.only_show_disrupted_days'))
-                            ->helperText(__('cachet::settings.manage_cachet.toggles.only_show_disrupted_days_helper')),
                         Toggle::make('dynamic_favicon')
                             ->label(__('cachet::settings.manage_cachet.toggles.dynamic_favicon'))
                             ->helperText(__('cachet::settings.manage_cachet.toggles.dynamic_favicon_helper')),
@@ -124,6 +95,66 @@ class ManageCachet extends SettingsPage
                         Toggle::make('show_component_tags')
                             ->label(__('cachet::settings.manage_cachet.toggles.show_component_tags'))
                             ->helperText(__('cachet::settings.manage_cachet.toggles.show_component_tags_helper')),
+                    ]),
+
+                Section::make(__('cachet::settings.manage_cachet.homepage_layout'))
+                    ->schema([
+                        Radio::make('display_system_status')
+                            ->label(__('cachet::settings.manage_cachet.toggles.display_system_status'))
+                            ->boolean()
+                            ->columns(2)
+                            ->gridDirection(GridDirection::Row)
+                            ->extraAttributes(['class' => 'cachet-layout-options'])
+                            ->options([
+                                1 => view('cachet::filament.pages.homepage-option', ['option' => 'uptime_charts']),
+                                0 => view('cachet::filament.pages.homepage-option', ['option' => 'component_list']),
+                            ])
+                            ->descriptions([
+                                1 => __('cachet::settings.manage_cachet.toggles.display_system_status_helper'),
+                                0 => __('cachet::settings.manage_cachet.toggles.display_system_status_off_helper'),
+                            ]),
+                        Radio::make('active_incidents_only')
+                            ->label(__('cachet::settings.manage_cachet.homepage_incidents'))
+                            ->boolean()
+                            ->columns(2)
+                            ->gridDirection(GridDirection::Row)
+                            ->extraAttributes(['class' => 'cachet-layout-options'])
+                            ->options([
+                                0 => view('cachet::filament.pages.homepage-option', ['option' => 'timeline']),
+                                1 => view('cachet::filament.pages.homepage-option', ['option' => 'active_only']),
+                            ])
+                            ->descriptions([
+                                0 => __('cachet::settings.manage_cachet.timeline_description'),
+                                1 => __('cachet::settings.manage_cachet.active_only_description'),
+                            ])
+                            ->live(),
+                        Section::make(__('cachet::settings.manage_cachet.timeline_settings'))
+                            ->columns(2)->columnSpanFull()
+                            ->hidden(fn (Get $get): bool => (bool) $get('active_incidents_only'))
+                            ->schema([
+                                TextInput::make('incident_days')
+                                    ->numeric()
+                                    ->label(__('cachet::settings.manage_cachet.incident_days_label'))
+                                    ->helperText(__('cachet::settings.manage_cachet.incident_days_helper'))
+                                    ->minValue(1)->maxValue(3650)->step(1)
+                                    ->hidden(fn (Get $get): bool => $get('recent_incidents_only') === true),
+                                Toggle::make('only_disrupted_days')
+                                    ->label(__('cachet::settings.manage_cachet.toggles.only_show_disrupted_days'))
+                                    ->helperText(__('cachet::settings.manage_cachet.toggles.only_show_disrupted_days_helper')),
+                                Grid::make(1)->schema([
+                                    Toggle::make('recent_incidents_only')
+                                        ->label(__('cachet::settings.manage_cachet.toggles.recent_incidents_only'))
+                                        ->helperText(__('cachet::settings.manage_cachet.toggles.recent_incidents_only_helper'))
+                                        ->live(),
+                                    TextInput::make('recent_incidents_days')
+                                        ->numeric()
+                                        ->label(__('cachet::settings.manage_cachet.toggles.recent_incidents_days'))
+                                        ->helperText(__('cachet::settings.manage_cachet.toggles.recent_incidents_days_helper'))
+                                        ->minValue(0)->nullable()->step(1)
+                                        ->suffix(__('cachet::settings.manage_cachet.recent_incidents_days_suffix_days'))
+                                        ->hidden(fn (Get $get): bool => $get('recent_incidents_only') !== true),
+                                ]),
+                            ]),
                     ]),
 
                 Section::make(__('cachet::settings.manage_cachet.api_settings_title'))

@@ -2,6 +2,7 @@
 
 namespace Cachet\Http\Resources;
 
+use Cachet\Http\Concerns\SerializesDateTime;
 use Illuminate\Http\Request;
 use TiMacDonald\JsonApi\JsonApiResource;
 
@@ -10,6 +11,8 @@ use TiMacDonald\JsonApi\JsonApiResource;
  */
 class Incident extends JsonApiResource
 {
+    use SerializesDateTime;
+
     public function toAttributes(Request $request): array
     {
         return [
@@ -31,22 +34,10 @@ class Incident extends JsonApiResource
                 'human' => $this->latestStatus?->getLabel(),
                 'value' => $this->latestStatus?->value,
             ],
-            'occurred' => [
-                'human' => $this->occurred_at?->diffForHumans(),
-                'string' => $this->occurred_at?->toDateTimeString(),
-            ],
-            'published' => [
-                'human' => $this->published_at?->diffForHumans(),
-                'string' => $this->published_at?->toDateTimeString(),
-            ],
-            'created' => [
-                'human' => $this->created_at?->diffForHumans(),
-                'string' => $this->created_at?->toDateTimeString(),
-            ],
-            'updated' => [
-                'human' => $this->updated_at?->diffForHumans(),
-                'string' => $this->updated_at?->toDateTimeString(),
-            ],
+            'occurred' => $this->dateTime($this->occurred_at),
+            'published' => $this->dateTime($this->published_at),
+            'created' => $this->dateTime($this->created_at),
+            'updated' => $this->dateTime($this->updated_at),
         ];
     }
 

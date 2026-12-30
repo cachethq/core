@@ -60,4 +60,12 @@ return [
         'complete' => 'Complete',
     ],
     'planned_maintenance_header' => 'Planned maintenance',
+    'upcoming_maintenance' => 'Upcoming maintenance',
+    'maintenance_in_progress' => 'Maintenance in progress',
+    'starts' => 'Starts',
+    'started' => 'Started',
+    'expected_end' => 'Expected end',
+    'completed' => 'Completed',
+    'updates' => 'Updates',
+    'duration_after_publication' => ':duration after notice was published',
 ];

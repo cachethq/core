@@ -2,23 +2,24 @@
     <x-cachet::header />
 
     <main data-slot="main" class="container mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8 flex flex-col space-y-6">
-        <x-cachet::status-bar />
+        <div class="flex flex-col gap-4">
+            <div class="status-card group relative">
+                <ul>
+                    <x-cachet::schedule :schedule="$schedule" :heading-level="1" />
+                </ul>
+            </div>
 
-        <div class="group relative overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/15">
-            <ul class="divide-y divide-zinc-900/10 dark:divide-white/15">
-                <x-cachet::schedule :schedule="$schedule" :heading-level="1" />
-            </ul>
+            @if ($schedule->updates->isNotEmpty())
+                <section data-slot="updates" class="status-card px-4 py-3" aria-labelledby="schedule-updates-title">
+                    <h2 id="schedule-updates-title" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ __('cachet::schedule.updates') }}</h2>
+                    <x-cachet::schedule-updates :$schedule />
+                </section>
+            @endif
         </div>
 
-        <nav data-component="page-navigation" class="flex justify-left">
-            <div class="inline-flex items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 ring-1 ring-zinc-900/10 dark:bg-zinc-800/80 dark:ring-white/15">
-                <a href="{{ route('cachet.status-page') }}"
-                    class="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:bg-white hover:text-zinc-900 hover:shadow-sm hover:ring-1 hover:ring-zinc-900/10 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-white dark:hover:ring-white/15">
-                    <x-heroicon-m-chevron-left class="size-3.5" />
-                    {{ __('cachet::incident.timeline.navigate.timeline') }}
-                </a>
-            </div>
-        </nav>
+        <x-cachet::affected-components :components="$schedule->components" />
+
+        <x-cachet::event-navigation />
     </main>
 
     <x-cachet::footer />

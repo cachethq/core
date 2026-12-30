@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\StatusPage;
 
+use Cachet\Enums\ComponentStatusEnum;
 use Cachet\Enums\IncidentStatusEnum;
+use Cachet\Models\Component;
 use Cachet\Models\Schedule;
 use Cachet\Models\Update;
 
@@ -13,7 +15,10 @@ it('renders the schedule page', function () {
         'name' => 'Database maintenance',
         'message' => 'We will be upgrading the database.',
         'scheduled_at' => now()->addDay(),
+        'completed_at' => now()->addDay()->addHours(2),
     ]);
+    $component = Component::factory()->create(['name' => 'Customer database']);
+    $schedule->components()->attach($component, ['component_status' => ComponentStatusEnum::under_maintenance]);
 
     $update = new Update([
         'message' => 'Maintenance window confirmed.',
@@ -21,10 +26,26 @@ it('renders the schedule page', function () {
     ]);
     $schedule->updates()->save($update);
 
+    get(route('cachet.status-page'))
+        ->assertOk()
+        ->assertSeeInOrder(['Database maintenance', 'Starts:', 'Expected end:'])
+        ->assertSee('Maintenance window confirmed.');
+
     get(route('cachet.status-page.schedule', ['schedule' => $schedule]))
         ->assertOk()
-        ->assertSee('Database maintenance')
-        ->assertSee('Maintenance window confirmed.');
+        ->assertSeeTextInOrder(['Database maintenance', 'Starts', 'Expected end', 'Updates', 'Maintenance window confirmed.', 'Affected components', 'Customer database', 'Under maintenance'])
+        ->assertSee('data-component="affected-components"', escape: false);
+});
+
+it('measures maintenance updates from publication rather than the planned start', function () {
+    $publishedAt = now()->subHour()->startOfMinute();
+    $schedule = Schedule::factory()->create(['published_at' => $publishedAt, 'scheduled_at' => now()->addDay()]);
+    $schedule->updates()->forceCreate(['status' => IncidentStatusEnum::unknown, 'message' => 'Window confirmed.', 'created_at' => $publishedAt->copy()->addMinute()]);
+    $schedule->updates()->forceCreate(['status' => IncidentStatusEnum::unknown, 'message' => 'Preparation started.', 'created_at' => $publishedAt->copy()->addMinutes(36)]);
+
+    get(route('cachet.status-page.schedule', $schedule))
+        ->assertOk()
+        ->assertSeeInOrder(['35 minutes later', 'Preparation started.', '1 minute after notice was published', 'Window confirmed.']);
 });
 
 it('links to schedules from the status page', function () {

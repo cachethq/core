@@ -13,22 +13,22 @@ function getCssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 }
 
+function isDarkMode() {
+    return document.documentElement.classList.contains('dark') || (window.matchMedia('(prefers-color-scheme: dark)').matches && !document.documentElement.classList.contains('light'))
+}
+
 function getFontColor() {
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches === true) {
+    if (isDarkMode()) {
         return `rgba(${getCssVar('--gray-100')}, 1)`
     }
 
     return `rgba(${getCssVar('--gray-800')}, 1)`
 }
 
-function withAlpha(color, alpha) {
-    return color.replace(/\)\s*$/, ` / ${alpha})`)
-}
-
 function getThemeColors() {
     const fontColor = getFontColor()
     const accent = getCssVar('--accent')
-    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const isDark = isDarkMode()
     const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)'
     const mutedColor = isDark ? 'rgba(161, 161, 170, 1)' : 'rgba(113, 113, 122, 1)'
 
@@ -36,18 +36,16 @@ function getThemeColors() {
         fontColor,
         mutedColor,
         gridColor,
-        fillColor: withAlpha(accent, 0.12),
+        fillColor: `color-mix(in srgb, ${accent} 8%, transparent)`,
         borderColor: accent,
     }
 }
 
-function getTimeUnit(period, metricView) {
-    if (period === metricView.last_hour) return 'minute'
-    if (period === metricView.today) return 'hour'
-    if (period === metricView.week) return 'week'
-    if (period === metricView.month) return 'month'
+// Canvas tooltips use the same colors as the public HTML tooltips.
+function getTooltipColors() {
+    const color = getCssVar('--status-tooltip-fg')
 
-    return 'day'
+    return { backgroundColor: getCssVar('--status-tooltip-bg'), titleColor: color, bodyColor: color }
 }
 
 window.cachetMetricChart = function () {
@@ -60,6 +58,15 @@ window.cachetMetricChart = function () {
     this.points[1] = metricPoints.filter((point) => point.x >= previous24Hours)
     this.points[2] = metricPoints.filter((point) => point.x >= previous7Days)
     this.points[3] = metricPoints.filter((point) => point.x >= previous30Days)
+
+    const places = Math.max(0, Math.min(20, this.metric.places ?? 2))
+    const format = new Intl.NumberFormat(undefined, { minimumFractionDigits: places, maximumFractionDigits: places })
+    const updateSummary = () => {
+        const points = this.points[this.period]
+        this.latest = points.length ? format.format(points.at(-1).y) : null
+        this.average = points.length ? format.format(points.reduce((sum, point) => sum + point.y, 0) / points.length) : null
+    }
+    updateSummary()
 
     let themeColors = getThemeColors()
     const chart = new Chart(this.$refs.canvas, {
@@ -74,7 +81,7 @@ window.cachetMetricChart = function () {
                     borderColor: themeColors.borderColor,
                     borderWidth: 2,
                     tension: 0.35,
-                    pointRadius: 0,
+                    pointRadius: (context) => (context.dataset.data.length === 1 ? 3 : 0),
                     pointHoverRadius: 5,
                     pointHoverBackgroundColor: themeColors.borderColor,
                     pointHoverBorderColor: '#fff',
@@ -83,30 +90,27 @@ window.cachetMetricChart = function () {
             ],
         },
         options: {
+            animation: false,
             responsive: true,
             maintainAspectRatio: false,
             interaction: { intersect: false, mode: 'index' },
             plugins: {
                 legend: { display: false },
                 tooltip: {
-                    backgroundColor: 'rgba(24, 24, 27, 0.95)',
-                    titleColor: '#fafafa',
-                    bodyColor: '#fafafa',
-                    borderColor: 'rgba(255, 255, 255, 0.08)',
-                    borderWidth: 1,
-                    padding: 10,
+                    ...getTooltipColors(),
+                    padding: { x: 8, y: 4 },
                     cornerRadius: 6,
                     displayColors: false,
-                    titleFont: { weight: '500', size: 11 },
-                    bodyFont: { weight: '600', size: 12 },
+                    titleFont: { weight: '500', size: 12 },
+                    bodyFont: { weight: '500', size: 12 },
                 },
             },
             scales: {
                 x: {
-                    type: 'timeseries',
+                    type: 'time',
                     border: { display: false },
                     grid: { display: false },
-                    ticks: { color: themeColors.mutedColor, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 16 },
+                    ticks: { color: themeColors.mutedColor, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 16, maxTicksLimit: 8 },
                 },
                 y: {
                     border: { display: false },
@@ -118,12 +122,12 @@ window.cachetMetricChart = function () {
     })
 
     this.$watch('period', () => {
+        updateSummary()
         chart.data.datasets[0].data = this.points[this.period]
-        chart.options.scales.x.time.unit = getTimeUnit(this.period, this.metricView)
         chart.update()
     })
 
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    const refreshThemeColors = () => {
         themeColors = getThemeColors()
         chart.data.datasets[0].backgroundColor = themeColors.fillColor
         chart.data.datasets[0].borderColor = themeColors.borderColor
@@ -131,6 +135,10 @@ window.cachetMetricChart = function () {
         chart.options.scales.x.ticks.color = themeColors.mutedColor
         chart.options.scales.y.ticks.color = themeColors.mutedColor
         chart.options.scales.y.grid.color = themeColors.gridColor
+        Object.assign(chart.options.plugins.tooltip, getTooltipColors())
         chart.update()
-    })
+    }
+
+    window.addEventListener('theme-changed', refreshThemeColors)
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refreshThemeColors)
 }

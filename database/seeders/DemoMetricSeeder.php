@@ -11,7 +11,7 @@ class DemoMetricSeeder extends Seeder
     /**
      * The name of the metric created by the demo DatabaseSeeder.
      */
-    public const METRIC_NAME = 'Cachet API Requests';
+    public const METRIC_NAME = 'API requests per second';
 
     /**
      * Push a fresh metric point onto the demo metric, if it still exists.

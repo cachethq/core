@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => 'Aucun incident signalé.',
     'affected_components_header' => 'Composants affectés',
     'timeline' => [
-        'past_incidents_header' => 'Incidents passés',
+        'past_incidents_header' => 'Chronologie des incidents',
         'recent_incidents_header' => 'Incidents récents',
         'no_incidents_reported_between' => 'Aucun incident signalé entre :from et :to',
         'navigate' => [
@@ -73,8 +73,8 @@ return [
         ],
     ],
     'record_update' => [
-        'success_title' => 'Incident :name mis à jour',
-        'success_body' => 'Une nouvelle mise à jour d’incident a été enregistrée.',
+        'success_title' => 'Mise à jour enregistrée',
+        'success_body' => 'Vous avez publié une mise à jour concernant l’incident « :name ».',
         'form' => [
             'message_label' => 'Message',
             'status_label' => 'Statut',

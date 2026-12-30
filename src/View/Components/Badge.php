@@ -2,7 +2,9 @@
 
 namespace Cachet\View\Components;
 
+use Cachet\Enums\ScheduleStatusEnum;
 use Closure;
+use Filament\Support\Colors\Color;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasIcon;
 use Filament\Support\Contracts\HasLabel;
@@ -19,7 +21,11 @@ class Badge extends Component
     public function render(): View|Closure|string
     {
         return view('cachet::components.badge', [
-            'color' => $this->status->getColor(),
+            'color' => match ($this->status) {
+                ScheduleStatusEnum::upcoming => Color::Gray,
+                ScheduleStatusEnum::in_progress => Color::Blue,
+                default => $this->status->getColor(),
+            },
             'label' => $this->status->getLabel(),
             'icon' => $this->status->getIcon(),
         ]);

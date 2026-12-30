@@ -4,16 +4,17 @@ namespace Cachet\Filament\Pages\Settings;
 
 use Cachet\Cachet;
 use Cachet\Data\Cachet\ThemeData;
+use Cachet\Enums\ThemeModeEnum;
 use Cachet\Settings\ThemeSettings;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
-use Filament\Support\Facades\FilamentColor;
 use Illuminate\Support\Facades\Storage;
 
 class ManageTheme extends SettingsPage
@@ -52,6 +53,18 @@ class ManageTheme extends SettingsPage
                         ->columnSpanFull(),
                 ]),
 
+                Section::make()
+                    ->heading(__('cachet::settings.manage_theme.theme_mode.heading'))
+                    ->description(__('cachet::settings.manage_theme.theme_mode.description'))
+                    ->schema([
+                        ToggleButtons::make('theme_mode')
+                            ->label(__('cachet::settings.manage_theme.theme_mode.label'))
+                            ->helperText(__('cachet::settings.manage_theme.theme_mode.helper'))
+                            ->options(ThemeModeEnum::class)
+                            ->inline()
+                            ->required(),
+                    ]),
+
                 Section::make()->columns(2)
                     ->heading(__('cachet::settings.manage_theme.status_page_accent.heading'))
                     ->description(__('cachet::settings.manage_theme.status_page_accent.description'))
@@ -62,7 +75,7 @@ class ManageTheme extends SettingsPage
                             ->options([
                                 ...collect(Color::all())
                                     ->except(ThemeData::GRAYS)
-                                    ->prepend(FilamentColor::getColors()['cachet'], 'cachet')
+                                    ->prepend([400 => ThemeData::CACHET_ACCENT], 'cachet')
                                     ->map(function (array $shades, string $color) {
                                         $colorName = __(ucwords($color));
 

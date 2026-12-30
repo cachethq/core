@@ -75,6 +75,36 @@ it('leaves rows that are already unique alone', function () {
         ->toBe(ComponentStatusEnum::partial_outage->value);
 });
 
+it('drops the single-column incident_id index now covered by the composite unique', function () {
+    $migration = require __DIR__.'/../../../database/migrations/2026_12_21_000001_drop_redundant_incident_id_index_from_incident_components_table.php';
+
+    $indexesWithColumns = fn (array $columns) => collect(Schema::getIndexes('incident_components'))
+        ->contains(fn (array $index) => $index['columns'] === $columns);
+
+    // Recreate the index the 2017 migration used to create, as existing
+    // installs still have it.
+    Schema::table('incident_components', function (Blueprint $table) {
+        $table->index('incident_id');
+    });
+
+    expect($indexesWithColumns(['incident_id']))->toBeTrue();
+
+    $migration->up();
+
+    expect($indexesWithColumns(['incident_id']))->toBeFalse()
+        ->and($indexesWithColumns(['incident_id', 'component_id']))->toBeTrue();
+
+    // Running it again is a no-op, which is what fresh installs that never
+    // created the index will do.
+    $migration->up();
+
+    expect($indexesWithColumns(['incident_id']))->toBeFalse();
+
+    $migration->down();
+
+    expect($indexesWithColumns(['incident_id']))->toBeTrue();
+});
+
 it('refuses to attach the same component to an incident twice', function () {
     $component = Component::factory()->create();
     $incident = Incident::factory()->create();

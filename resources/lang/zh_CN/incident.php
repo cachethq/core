@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => '没有事件被报告。',
     'affected_components_header' => '受影响的组件',
     'timeline' => [
-        'past_incidents_header' => '过去的事件',
+        'past_incidents_header' => '事件时间线',
         'recent_incidents_header' => '最近的事件',
         'no_incidents_reported_between' => '在 :from 和 :to 之间没有事件被报告。',
         'navigate' => [

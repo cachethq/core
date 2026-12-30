@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => 'Keine Vorfälle gemeldet.',
     'affected_components_header' => 'Betroffene Komponenten',
     'timeline' => [
-        'past_incidents_header' => 'Vergangene Vorfälle',
+        'past_incidents_header' => 'Zeitlicher Verlauf der Vorfälle',
         'recent_incidents_header' => 'Aktuelle Vorfälle',
         'no_incidents_reported_between' => 'Keine Vorfälle gemeldet zwischen :from und :to',
         'date_range_label' => 'Zeitraum der Vorfälle',

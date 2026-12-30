@@ -133,11 +133,11 @@ class Schedule extends Model implements Metable
                 return match (true) {
                     $this->scheduled_at?->gt($now) === true => ScheduleStatusEnum::upcoming,
                     $this->completed_at === null,
-                    $this->completed_at->gte($now) => ScheduleStatusEnum::in_progress,
+                    $this->completed_at->gt($now) => ScheduleStatusEnum::in_progress,
                     default => ScheduleStatusEnum::complete,
                 };
             }
-        );
+        )->withoutObjectCaching();
     }
 
     /**

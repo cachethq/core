@@ -1,9 +1,28 @@
 @import 'tailwindcss';
 @source not '../../public/build';
 @import '../../vendor/filament/support/resources/css/index.css';
+@import './surfaces.css';
 
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
+
+/*
+  Dark mode is class-based so viewers can override their system preference.
+  The `.dark` and `.light` classes are managed on `<html>`: rendered by the
+  server when a theme is forced, otherwise applied by the theme switcher.
+  The media query branch keeps system dark mode working without JavaScript.
+*/
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:not(.light, .light *)) {
+      @slot;
+    }
+  }
+}
 
 @theme {
   --color-primary-50: #e6f7ed;
@@ -75,21 +94,90 @@
     [x-cloak] {
         display: none !important;
     }
+
+    /* Pass the selected page theme to the embedded demo SVG. */
+    .status-header img[src$='/demo/branding/acme-demo.svg'] {
+        @apply h-12 scheme-light dark:scheme-dark;
+    }
+}
+
+@utility status-page-link {
+  @apply inline-flex min-h-10 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold text-zinc-700 ring-1 ring-inset ring-zinc-900/15 transition hover:bg-zinc-900/5 dark:text-zinc-200 dark:ring-white/20 dark:hover:bg-white/10;
+}
+
+@utility status-tooltip {
+  @apply rounded-md bg-(--status-tooltip-bg) px-2 py-1 text-xs font-medium text-(--status-tooltip-fg) shadow-lg wrap-anywhere;
+  max-width: min(24rem, calc(100vw - 2rem));
+}
+
+@utility status-tones-light {
+  --status-healthy: #038539;
+  --status-issue: #b65308;
+  --status-progress: #2563c4;
+  --status-neutral: #71717a;
+  --status-performance: #7951ba;
+  --status-major: var(--color-red-600);
+}
+
+@utility status-tones-dark {
+  --status-healthy: #56d994;
+  --status-issue: #ffb458;
+  --status-progress: #8abaff;
+  --status-neutral: #abb7ca;
+  --status-performance: #c5a5fa;
+  --status-major: var(--color-red-400);
 }
 
 @layer components {
+  html {
+    @apply status-tones-light dark:status-tones-dark;
+    --status-tooltip-bg: #18181b;
+    --status-tooltip-fg: #fff;
+
+    @variant dark {
+      --status-tooltip-bg: #f4f4f5;
+      --status-tooltip-fg: #18181b;
+      --status-card-background: color-mix(in oklch, var(--accent-background) 95%, white);
+      --status-heading: var(--color-zinc-100);
+      --status-body: var(--color-zinc-300);
+      --status-muted: var(--color-zinc-400);
+
+      &[data-cachet-palette] {
+        --status-card-background: #1c2536;
+        --status-heading: #f8fafc;
+        --status-body: #c1c9d6;
+        --status-muted: #abb7ca;
+      }
+    }
+  }
+
+  /* Chart tooltips use the opposite surface to the page. */
+  .status-tooltip {
+    @apply status-tones-dark dark:status-tones-light;
+  }
+
   .status-header {
-    border-bottom: 1px solid rgb(24 24 27 / 10%);
-    background: rgb(255 255 255 / 70%);
-    backdrop-filter: blur(12px);
+    @apply cachet-navigation-surface;
+    border-bottom: 1px solid var(--cachet-navigation-divider);
+    background: white;
+    backdrop-filter: none;
+
+    @variant dark {
+      background: var(--accent-background);
+    }
   }
 
   .status-overview,
   .status-card {
-    border: 1px solid rgb(24 24 27 / 12%);
-    border-radius: 0.75rem;
-    background: rgb(255 255 255 / 92%);
-    box-shadow: 0 12px 28px -24px rgb(24 24 27 / 28%);
+    @apply cachet-card;
+    border-radius: 0.5rem;
+    background: white;
+    box-shadow: none;
+
+    @variant dark {
+      background: var(--status-card-background);
+      box-shadow: none;
+    }
   }
 
   .status-overview {
@@ -98,12 +186,15 @@
 
   .status-overview__masthead {
     display: flex;
-    min-height: 3.75rem;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.875rem 1.25rem;
-    border-bottom: 1px solid rgb(24 24 27 / 10%);
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgb(24 24 27 / 5%);
+
+    @variant dark {
+      border-color: rgb(255 255 255 / 10%);
+    }
   }
 
   .status-overview__title {
@@ -112,25 +203,38 @@
     white-space: nowrap;
   }
 
-  .status-summary {
-    padding: 1.25rem;
-    border-bottom: 1px solid rgb(24 24 27 / 10%);
-    background: linear-gradient(
-      115deg,
-      color-mix(in srgb, var(--color-100) 76%, white),
-      color-mix(in srgb, var(--color-200) 62%, white)
-    );
+  .status-overview > .status-summary {
+    border-bottom: 1px solid rgb(24 24 27 / 5%);
+
+    @variant dark {
+      border-color: rgb(255 255 255 / 10%);
+    }
   }
 
-  .status-summary__icon {
-    display: inline-flex;
-    width: 2rem;
-    height: 2rem;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    background: color-mix(in srgb, currentColor 10%, transparent);
+  .status-summary {
+    --summary-tone: var(--status-major);
+    overflow: hidden;
+
+    &.status-card { border-color: color-mix(in srgb, var(--summary-tone) 42%, transparent); }
+    &[data-status='partial_outage'] { --summary-tone: var(--status-issue); }
+    &[data-status='under_maintenance'] { --summary-tone: var(--status-progress); }
+    &[data-status='operational'] { --summary-tone: var(--status-healthy); }
+
+    [data-slot='status'] {
+      background: color-mix(in srgb, var(--summary-tone) 10%, transparent);
+    }
+
+    [data-slot='indicator'] { color: var(--summary-tone); }
+  }
+
+  .status-summary.status-combined {
+    overflow: visible;
+    @apply text-zinc-600 dark:text-(--status-body);
+
+    [data-slot='status'] { border-radius: 7px 7px 0 0; }
+    [data-state='unknown'] { background: var(--status-neutral); }
+    [data-state='investigating'], [data-state='identified'] { background: var(--status-issue); }
+    [data-state='maintenance'], [data-state='watching'] { background: var(--status-progress); }
   }
 
   .status-overview .status-components {
@@ -145,42 +249,9 @@
     border-bottom: 0;
   }
 
-  @media (min-width: 640px) {
-    .status-overview__masthead,
-    .status-summary {
-      padding-right: 1.5rem;
-      padding-left: 1.5rem;
-    }
-  }
-
   @media (prefers-color-scheme: dark) {
     .fi-input[type='date'] {
       color-scheme: dark;
-    }
-
-    .status-header {
-      border-color: rgb(255 255 255 / 14%);
-      background: rgb(24 24 27 / 66%);
-    }
-
-    .status-overview,
-    .status-card {
-      border-color: rgb(255 255 255 / 14%);
-      background: rgb(24 24 27 / 76%);
-      box-shadow: 0 12px 28px -24px rgb(0 0 0 / 60%);
-    }
-
-    .status-overview__masthead,
-    .status-summary {
-      border-color: rgb(255 255 255 / 14%);
-    }
-
-    .status-summary {
-      background: linear-gradient(
-        115deg,
-        color-mix(in srgb, var(--color-400) 20%, rgb(24 24 27)),
-        color-mix(in srgb, var(--color-400) 34%, rgb(24 24 27))
-      );
     }
   }
 }

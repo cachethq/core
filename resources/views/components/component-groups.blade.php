@@ -1,6 +1,6 @@
 @if ($componentGroups->isNotEmpty() || $ungroupedComponents->isNotEmpty())
     <div data-component="component-list" class="status-components group relative">
-        <ul data-slot="list" class="divide-y divide-zinc-900/10 dark:divide-white/15">
+        <ul data-slot="list" class="divide-y divide-zinc-900/5 dark:divide-white/10">
             @foreach ($componentGroups as $componentGroup)
                 <x-cachet::component-group :component-group="$componentGroup" />
             @endforeach

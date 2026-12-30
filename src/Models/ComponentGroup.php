@@ -61,9 +61,25 @@ class ComponentGroup extends Model implements Metable
 
     protected static function booted(): void
     {
+        static::saving(function (ComponentGroup $group): void {
+            if ($group->isDirty(['order_column', 'order_direction'])) {
+                $group->order_direction = $group->effectiveOrderDirection();
+            }
+        });
+
         static::deleting(function (ComponentGroup $componentGroup): void {
             $componentGroup->components()->update(['component_group_id' => null]);
         });
+    }
+
+    /**
+     * Older groups can retain a direction after switching back to manual order.
+     */
+    public function effectiveOrderDirection(): ?ResourceOrderDirectionEnum
+    {
+        return in_array($this->order_column, ResourceOrderColumnEnum::requiresDirection(), true)
+            ? $this->order_direction
+            : null;
     }
 
     /**
@@ -111,9 +127,11 @@ class ComponentGroup extends Model implements Metable
     public function openIncidentCount(): int
     {
         return $this->components
-            ->flatMap(fn (Component $component) => $component->relationLoaded('unresolvedIncidents')
-                ? $component->unresolvedIncidents
-                : $component->unresolvedIncidents()->get())
+            ->flatMap(fn (Component $component) => match (true) {
+                $component->relationLoaded('statusPageIncidents') => $component->getRelation('statusPageIncidents'),
+                $component->relationLoaded('unresolvedIncidents') => $component->unresolvedIncidents,
+                default => $component->unresolvedIncidents()->get(),
+            })
             ->unique('id')
             ->count();
     }

@@ -91,3 +91,19 @@ it('can determine a schedule\'s completed status', function () {
 
     expect($schedule)->status->toBe(ScheduleStatusEnum::complete);
 });
+
+it('starts maintenance at the scheduled time and ends it at completion', function () {
+    $this->freezeSecond();
+    $schedule = Schedule::factory()->create(['scheduled_at' => now(), 'completed_at' => now()->addHour()]);
+
+    expect($schedule->status)->toBe(ScheduleStatusEnum::in_progress)
+        ->and(Schedule::query()->inTheFuture()->exists())->toBeFalse()
+        ->and(Schedule::query()->inProgress()->exists())->toBeTrue();
+
+    $this->travelTo($schedule->completed_at);
+
+    expect($schedule->status)->toBe(ScheduleStatusEnum::complete)
+        ->and(Schedule::query()->inProgress()->exists())->toBeFalse()
+        ->and(Schedule::query()->incomplete()->exists())->toBeFalse()
+        ->and(Schedule::query()->inThePast()->exists())->toBeTrue();
+});

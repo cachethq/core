@@ -17,9 +17,15 @@ class DispatchWebhooks
         $this->event = $event;
         $this->eventName = $this->event->getWebhookEventName();
 
+        $subscriptions = $this->getWebhookSubscriptionsForEvent();
+
+        if ($subscriptions->isEmpty()) {
+            return;
+        }
+
         $payload = $this->event->getWebhookPayload();
 
-        foreach ($this->getWebhookSubscriptionsForEvent() as $webhookSubscription) {
+        foreach ($subscriptions as $webhookSubscription) {
             $webhookSubscription->makeCall($this->eventName, $payload)->dispatch();
         }
     }

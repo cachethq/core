@@ -1,67 +1,29 @@
 <x-cachet::cachet :title="__('cachet::subscriber.status_page.subscribe.title')" page="subscribe">
     <x-cachet::header />
 
-    <main data-component="subscribe" data-slot="main" class="container mx-auto flex max-w-md flex-col px-4 py-16 sm:px-6 lg:px-8">
+    <main data-component="subscribe" data-slot="main" class="container mx-auto flex max-w-md flex-col px-4 py-10 sm:px-6">
         {{ \Cachet\Facades\CachetView::renderHook(\Cachet\View\RenderHook::STATUS_PAGE_SUBSCRIBE_BEFORE) }}
 
-        <div data-slot="content" class="flex flex-col gap-6 rounded-xl border border-zinc-900/10 bg-white/70 p-8 shadow-sm dark:border-white/15 dark:bg-zinc-900/50 sm:p-10">
-            @if (session('cachet_subscriber_status') === 'subscribed')
-                <div data-slot="state" data-state="subscribed" class="flex flex-col items-center gap-4 text-center">
-                    <span class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent/10 text-accent-content ring-1 ring-inset ring-accent/20">
-                        <x-heroicon-o-paper-airplane class="size-6" aria-hidden="true" />
-                    </span>
-                    <div class="flex flex-col gap-1.5">
-                        <h1 class="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                            {{ __('cachet::subscriber.status_page.subscribe.subscribed_heading') }}
-                        </h1>
-                        <p class="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-                            {{ __('cachet::subscriber.status_page.subscribe.subscribed_body') }}
-                        </p>
-                    </div>
-                </div>
-            @elseif (session('cachet_subscriber_status') === 'unsubscribed')
-                <div data-slot="state" data-state="unsubscribed" class="flex flex-col items-center gap-4 text-center">
-                    <span class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-zinc-500/10 text-zinc-500 ring-1 ring-inset ring-zinc-500/20 dark:text-zinc-400">
-                        <x-heroicon-o-bell-slash class="size-6" aria-hidden="true" />
-                    </span>
-                    <div class="flex flex-col gap-1.5">
-                        <h1 class="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                            {{ __('cachet::subscriber.status_page.subscribe.unsubscribed_heading') }}
-                        </h1>
-                        <p class="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-                            {{ __('cachet::subscriber.status_page.subscribe.unsubscribed_body') }}
-                        </p>
-                    </div>
-                </div>
-            @elseif (session('cachet_subscriber_status') === 'verified')
-                <div data-slot="state" data-state="verified" class="flex flex-col items-center gap-4 text-center">
-                    <span class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent/10 text-accent-content ring-1 ring-inset ring-accent/20">
-                        <x-heroicon-o-check class="size-6" aria-hidden="true" />
-                    </span>
-                    <div class="flex flex-col gap-1.5">
-                        <h1 class="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                            {{ __('cachet::subscriber.status_page.subscribe.verified_heading') }}
-                        </h1>
-                        <p class="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-                            {{ __('cachet::subscriber.status_page.subscribe.verified_body') }}
-                        </p>
-                    </div>
-                </div>
-            @else
-                <div data-slot="state" data-state="form" class="flex flex-col items-center gap-4 text-center">
-                    <span class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent/10 text-accent-content ring-1 ring-inset ring-accent/20">
-                        <x-heroicon-o-envelope class="size-6" aria-hidden="true" />
-                    </span>
-                    <div class="flex flex-col gap-1.5">
-                        <h1 class="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                            {{ __('cachet::subscriber.status_page.subscribe.heading') }}
-                        </h1>
-                        <p class="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-                            {{ __('cachet::subscriber.status_page.subscribe.description') }}
-                        </p>
-                    </div>
-                </div>
+        @php
+            $state = match (session('cachet_subscriber_status')) {
+                'subscribed' => 'subscribed',
+                'unsubscribed' => 'unsubscribed',
+                'verified' => 'verified',
+                default => 'form',
+            };
+        @endphp
 
+        <div data-slot="content" class="status-card flex flex-col gap-4 p-4 sm:p-5">
+            <div data-slot="state" data-state="{{ $state }}" class="flex flex-col gap-1.5">
+                <h1 class="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                    {{ __('cachet::subscriber.status_page.subscribe.'.($state === 'form' ? 'heading' : $state.'_heading')) }}
+                </h1>
+                <p class="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+                    {{ __('cachet::subscriber.status_page.subscribe.'.($state === 'form' ? 'description' : $state.'_body')) }}
+                </p>
+            </div>
+
+            @if ($state === 'form')
                 <form data-slot="form" method="POST" action="{{ route('cachet.subscribers.store') }}" class="flex flex-col gap-4">
                     @csrf
 
@@ -73,29 +35,30 @@
                             id="subscriber-email"
                             type="email"
                             name="email"
+                            autocomplete="email"
                             required
-                            autofocus
+                            aria-describedby="@error('email') subscriber-email-error @enderror subscriber-email-help"
+                            @error('email') aria-invalid="true" @enderror
                             value="{{ old('email') }}"
                             placeholder="{{ __('cachet::subscriber.status_page.email_placeholder') }}"
-                            class="w-full rounded-md border-0 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm ring-1 ring-inset ring-zinc-300 placeholder:text-zinc-400 focus:ring-2 focus:ring-inset focus:ring-accent dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700"
+                            class="min-h-10 w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-base text-zinc-900 placeholder:text-zinc-500 focus:border-accent focus:ring-accent dark:border-zinc-600 dark:text-zinc-100 dark:placeholder:text-zinc-400"
                         />
                         @error('email')
-                            <p class="text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                            <p id="subscriber-email-error" class="text-sm text-red-700 dark:text-red-400">{{ $message }}</p>
                         @enderror
+                        <p id="subscriber-email-help" class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                            {{ __('cachet::subscriber.status_page.subscribe.consent') }}
+                        </p>
                     </div>
 
-                    <button type="submit" class="inline-flex w-full items-center justify-center rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground shadow-sm ring-1 ring-accent/30 transition hover:opacity-90">
+                    <button type="submit" class="inline-flex min-h-10 cursor-pointer items-center justify-center self-start rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground ring-accent/30 transition-shadow hover:ring-3">
                         {{ __('cachet::subscriber.status_page.subscribe_button') }}
                     </button>
                 </form>
-
-                <p class="text-center text-xs leading-relaxed text-zinc-400 dark:text-zinc-500">
-                    {{ __('cachet::subscriber.status_page.subscribe.consent') }}
-                </p>
             @endif
         </div>
 
-        <a data-slot="navigation" href="{{ route('cachet.status-page') }}" class="mt-6 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
+        <a data-slot="navigation" href="{{ route('cachet.status-page') }}" class="status-page-link mt-4 self-center">
             <x-heroicon-m-arrow-left class="size-4" aria-hidden="true" />
             {{ __('cachet::subscriber.status_page.subscribe.back') }}
         </a>

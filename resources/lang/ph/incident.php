@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => 'Walang naiulat na insidente.',
     'affected_components_header' => 'Mga Apektadong Komponente',
     'timeline' => [
-        'past_incidents_header' => 'Mga Nakaraang Insidente',
+        'past_incidents_header' => 'Kronolohiya ng mga insidente',
         'recent_incidents_header' => 'Mga Kamakailang Insidente',
         'no_incidents_reported_between' => 'Walang naiulat na insidente mula :from hanggang :to',
         'navigate' => [

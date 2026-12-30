@@ -2,6 +2,7 @@
 
 namespace Cachet\Http\Controllers\StatusPage;
 
+use Cachet\Enums\ScheduleStatusEnum;
 use Cachet\Models\Incident;
 use Cachet\Models\Schedule;
 use Cachet\Settings\AppSettings;
@@ -22,10 +23,32 @@ class StatusPageController
      */
     public function index(): View
     {
+        $authenticated = auth()->check();
+        $schedules = Schedule::query()->with([
+            'components' => fn ($query) => $query->viewableBy($authenticated)->orderBy('order')->orderBy('components.id'),
+            'updates' => fn ($query) => $query->latest()->orderByDesc('id'),
+        ])->published()->incomplete()->orderBy('scheduled_at')->get();
+
+        [$maintenanceInProgress, $upcomingSchedules] = $schedules
+            ->partition(fn (Schedule $schedule): bool => $schedule->status === ScheduleStatusEnum::in_progress);
+
         return view('cachet::status-page.index', [
-            'schedules' => Schedule::query()->with(['updates', 'components'])->published()->incomplete()->orderBy('scheduled_at')->get(),
+            // Published homepage overrides still read the complete list of open schedules.
+            'schedules' => $schedules,
+            'upcomingSchedules' => $upcomingSchedules,
+            'maintenanceInProgress' => $maintenanceInProgress,
 
             'display_graphs' => $this->appSettings->display_graphs,
+            'activeIncidents' => Incident::query()
+                ->viewableBy($authenticated)
+                ->unresolved()
+                ->with([
+                    'updates' => fn ($query) => $query->latest()->orderByDesc('id')->limit(1),
+                    'components' => fn ($query) => $query->viewableBy($authenticated)->orderBy('order')->orderBy('components.id'),
+                ])
+                ->orderByRaw('COALESCE(occurred_at, created_at) DESC')
+                ->orderByDesc('id')
+                ->get(),
         ]);
     }
 
@@ -37,8 +60,9 @@ class StatusPageController
         abort_unless($incident->isViewableBy(auth()->check(), includeUnpublished: auth()->check()), 404);
 
         return view('cachet::status-page.incident', [
-            'incident' => $incident->loadMissing([
-                'components',
+            'incident' => $incident->load([
+                'components' => fn ($query) => $query->viewableBy(auth()->check())
+                    ->with($this->appSettings->show_component_tags ? ['tags'] : []),
                 'updates' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'),
             ]),
         ]);
@@ -52,9 +76,10 @@ class StatusPageController
         abort_if(! $schedule->isPublished() && ! auth()->check(), 404);
 
         return view('cachet::status-page.schedule', [
-            'schedule' => $schedule->loadMissing([
-                'components',
-                'updates' => fn ($query) => $query->orderByDesc('created_at'),
+            'schedule' => $schedule->load([
+                'components' => fn ($query) => $query->viewableBy(auth()->check())
+                    ->with($this->appSettings->show_component_tags ? ['tags'] : []),
+                'updates' => fn ($query) => $query->latest()->orderByDesc('id'),
             ]),
         ]);
     }

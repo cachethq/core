@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 284 108" width="284" height="108" role="img" aria-label="ACME, Cachet Demo">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg > path { fill: #75a7ff; }
+      text { fill: #cbd5e1; }
+    }
+  </style>
+  <path fill="#2463EB" d="M0 64 45 0H69L74 64H51L49 25 24 64Z M144 0H108Q94 0 89 16L79 48Q74 64 89 64H123L129 45H104Q100 45 102 40L107 24Q108 19 113 19H138Z M127 64 148 0H172L176 24 196 0H222L201 64H179L188 36 166 64H159L155 36 146 64Z M205 64 226 0H284L273 17H242L240 24H267L257 40H235L233 47H274L263 64Z"/>
+  <text x="144" y="96" text-anchor="middle" fill="#475569" font-family="ui-sans-serif, system-ui, sans-serif" font-size="23" font-weight="700" letter-spacing="4">CACHET DEMO</text>
+</svg>

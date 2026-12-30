@@ -35,8 +35,8 @@ return [
         'published_at_helper' => 'Programmez la maintenance pour qu’elle apparaisse sur la page d’état à une date future. Masquée à tous jusqu’à cette date. Laissez vide pour publier immédiatement.',
     ],
     'add_update' => [
-        'success_title' => 'Planification :name mise à jour',
-        'success_body' => 'Une nouvelle mise à jour de la planification a été enregistrée.',
+        'success_title' => 'Mise à jour enregistrée',
+        'success_body' => 'Vous avez publié une mise à jour concernant la maintenance « :name ».',
         'form' => [
             'message_label' => 'Message',
             'completed_at_label' => 'Terminé le',
