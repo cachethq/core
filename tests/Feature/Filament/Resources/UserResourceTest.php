@@ -7,6 +7,7 @@ use Cachet\Filament\Resources\Users\Pages\ListUsers;
 use Cachet\Filament\Resources\Users\UserResource;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Workbench\App\User;
 
@@ -19,6 +20,28 @@ beforeEach(function () {
     $this->admin = User::factory()->create(['is_admin' => true]);
 
     actingAs($this->admin);
+});
+
+it('keeps dashboard permissions independent of the host user policy', function () {
+    $policy = new class
+    {
+        public function update(User $user, User $record): bool
+        {
+            return ! $user->isAdmin();
+        }
+    };
+    Gate::guessPolicyNamesUsing(fn (string $model): ?string => $model === User::class ? $policy::class : null);
+
+    $member = User::factory()->create(['is_admin' => false]);
+
+    expect(Gate::allows('update', $member))->toBeFalse()
+        ->and(UserResource::canEdit($member))->toBeTrue();
+
+    actingAs($member);
+
+    expect(Gate::allows('update', $this->admin))->toBeTrue()
+        ->and(UserResource::canEdit($this->admin))->toBeFalse()
+        ->and(UserResource::canEdit($member))->toBeTrue();
 });
 
 it('can edit a user without changing their email', function () {
@@ -74,4 +97,11 @@ it('protects the current administrator during a bulk delete', function () {
 
     expect($this->admin->fresh())->not->toBeNull()
         ->and($otherAdmin->fresh())->toBeNull();
+});
+
+it('denies non-administrators direct access to users', function () {
+    actingAs(User::factory()->create(['is_admin' => false]));
+
+    $this->get(UserResource::getUrl('index'))
+        ->assertForbidden();
 });

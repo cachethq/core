@@ -104,7 +104,7 @@ it('adds a Unix timestamp to the created time of an incident template', function
 });
 
 it('adds a Unix timestamp to the verified time of a subscriber', function () {
-    Sanctum::actingAs(User::factory()->create(), ['subscribers.manage']);
+    Sanctum::actingAs(User::factory()->create(['is_admin' => true]), ['subscribers.manage']);
 
     $subscriber = Subscriber::factory()->create(['email_verified_at' => '2026-12-01 08:30:00']);
 
