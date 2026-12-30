@@ -3,6 +3,7 @@
 namespace Cachet\Filament\Pages\Integrations;
 
 use Cachet\Actions\Integrations\ImportOhDearFeed;
+use Cachet\Actions\Integrations\ResolvePublicUrl;
 use Cachet\Cachet;
 use Cachet\Filament\Resources\ComponentGroups\ComponentGroupResource;
 use Cachet\Models\Component;
@@ -15,8 +16,8 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use InvalidArgumentException;
 
 /**
  * @property Schema $form
@@ -100,25 +101,39 @@ class OhDear extends Page
     /**
      * Import the OhDear feed.
      */
-    public function importFeed(ImportOhDearFeed $importOhDearFeedAction): void
+    public function importFeed(ImportOhDearFeed $importOhDearFeedAction, ResolvePublicUrl $resolvePublicUrlAction): void
     {
         $this->validate();
 
         try {
-            $ohDear = Http::baseUrl(rtrim($this->url))
+            if (! defined('CURLOPT_RESOLVE')) {
+                throw new ConnectionException('Secure URL resolution requires the PHP cURL extension.');
+            }
+
+            $curlResolveOption = constant('CURLOPT_RESOLVE');
+
+            $resolvedUrl = $resolvePublicUrlAction->handle($this->url);
+
+            $response = Http::withOptions([
+                'allow_redirects' => false,
+                'curl' => [$curlResolveOption => [$resolvedUrl->curlResolve()]],
+            ])
+                ->connectTimeout(5)
+                ->timeout(10)
                 ->withUserAgent(Cachet::USER_AGENT)
-                ->get('/json')
-                ->throw()
-                ->json();
+                ->get($resolvedUrl->url);
+        } catch (InvalidArgumentException) {
+            $this->addError('url', __('cachet::integrations.oh_dear.provided_url_invalid'));
+
+            return;
         } catch (ConnectionException $e) {
             $this->addError('url', $e->getMessage());
 
             return;
-        } catch (RequestException $e) {
-            $this->addError('url', __('cachet::integrations.oh_dear.provided_url_invalid'));
-
-            return;
         }
+
+        // A redirect can carry a feed body even when redirects are disabled.
+        $ohDear = $response->successful() ? $response->json() : null;
 
         if (! isset($ohDear['sites'], $ohDear['summarizedStatus'])) {
             $this->addError('url', __('cachet::integrations.oh_dear.provided_url_invalid'));
