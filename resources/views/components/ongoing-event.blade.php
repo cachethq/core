@@ -1,6 +1,6 @@
 @use('Cachet\Enums\IncidentStatusEnum')
 @php
-    $start = $incident ? $event->timestamp : $event->scheduled_at;
+    $start = ($incident ? $event->timestamp : $event->scheduled_at)?->copy()->locale(app()->getLocale());
     $state = $incident ? ($event->status ?? IncidentStatusEnum::unknown) : null;
 @endphp
 <a href="{{ route($route, $params) }}" class="flex flex-col gap-1 px-4 py-3 sm:py-3.5 hover:bg-zinc-100 focus-visible:outline-offset-[-2px] dark:hover:bg-white/5">
@@ -17,7 +17,7 @@
             {{ $state?->getLabel() ?? __('cachet::history.maintenance') }}
         </span>
         @if ($activeMaintenance && $event->completed_at)
-            <span class="sm:hidden">· {{ __('cachet::system_status.ends_in', ['duration' => $event->completed_at->shortAbsoluteDiffForHumans()]) }}</span>
+            <span class="sm:hidden">· {{ __('cachet::system_status.ends_in', ['duration' => $event->completed_at->copy()->locale(app()->getLocale())->shortAbsoluteDiffForHumans()]) }}</span>
             <span class="hidden sm:inline"><span aria-hidden="true" class="mr-2">·</span>{{ __('cachet::schedule.expected_end') }} <x-cachet::timestamp :timestamp="$event->completed_at" /></span>
         @elseif ($start && ! $start->isFuture())
             <span aria-hidden="true">·</span>
@@ -34,7 +34,7 @@
                     +{{ $event->components->count() - 1 }}
                 @endif
             </span>
-            <span class="hidden min-w-0 wrap-anywhere sm:inline"><span aria-hidden="true" class="mr-2">·</span>{{ __('cachet::system_status.affects', ['components' => $event->components->pluck('name')->join(', ')]) }}</span>
+            <span class="hidden min-w-0 wrap-anywhere sm:inline"><span aria-hidden="true" class="mr-2">·</span>{{ __('cachet::system_status.affects', ['components' => $event->components->pluck('name')->join(', ', ' '.__('cachet::cachet.and').' ')]) }}</span>
         @endif
     </span>
 </a>

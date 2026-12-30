@@ -32,7 +32,7 @@
             <x-cachet::badge :status="$event->status" />
             @if ($impact)<span>{{ __('cachet::history.reported_impact', ['impact' => $impact->getLabel()]) }}</span>@endif
             @unless ($incident)<span>{{ __('cachet::history.maintenance') }}</span>@endunless
-            @if ($event->components->isNotEmpty())<span class="min-w-0 wrap-anywhere">{{ __('cachet::history.affected', ['components' => $event->components->pluck('name')->join(', ')]) }}</span>@endif
+            @if ($event->components->isNotEmpty())<span class="min-w-0 wrap-anywhere">{{ __('cachet::history.affected', ['components' => $event->components->pluck('name')->join(', ', ' '.__('cachet::cachet.and').' ')]) }}</span>@endif
         </div>
     </a>
 </li>

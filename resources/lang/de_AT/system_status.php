@@ -2,6 +2,9 @@
 
 return [
     'title' => 'Systemstatus',
+    'ongoing_for' => 'Seit :duration',
+    'ends_in' => 'Endet in :duration',
+    'affects' => 'Betroffene Komponenten: :components',
     'component_count' => ':count Komponente|:count Komponenten',
     'uptime' => ':uptime % Verfügbarkeit',
     'no_data' => 'Keine Daten',

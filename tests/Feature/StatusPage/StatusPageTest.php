@@ -941,16 +941,18 @@ it('translates the affected components label of incidents', function () {
 
     $api = Component::factory()->create(['name' => 'API']);
     $website = Component::factory()->create(['name' => 'Website']);
-    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating]);
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating, 'occurred_at' => now()->subMinutes(15)]);
     $incident->components()->attach([$api->id, $website->id], [
         'component_status' => ComponentStatusEnum::major_outage,
     ]);
 
     $this->get(route('cachet.status-page'))
         ->assertOk()
-        ->assertSeeText('Betroffene Komponenten: API und Website')
-        ->assertDontSeeText('Affects API')
-        ->assertDontSee('Affected Components');
+        ->assertSeeTextInOrder([
+            'Seit 15 Minuten',
+            'Betroffene Komponenten: API und Website',
+            'Betroffene Komponenten: API und Website',
+        ]);
 
     $this->get(route('cachet.status-page.history'))
         ->assertOk()

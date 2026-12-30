@@ -20,7 +20,7 @@ use Cachet\Notifications\NewIncidentNotification;
 use Cachet\Settings\MailSettings;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
-use Filament\Tables\Columns\TextColumn;
+use Filament\Forms\Components\Select;
 use Illuminate\Support\Facades\Notification;
 use Workbench\App\User;
 
@@ -191,13 +191,23 @@ it('shows the update message as the primary update information', function () {
 it('translates the update and component relation managers', function () {
     app()->setLocale('de');
     $incident = Incident::factory()->create();
+    $update = $incident->updates()->create([
+        'message' => 'Investigating',
+        'status' => IncidentStatusEnum::investigating,
+        'user_id' => auth()->id(),
+    ]);
+
+    livewire(CreateIncident::class)
+        ->assertSchemaComponentExists('user_id', 'form', fn (Select $field): bool => $field->getLabel() === 'Benutzer');
 
     livewire(UpdatesRelationManager::class, [
         'ownerRecord' => $incident,
         'pageClass' => EditIncident::class,
     ])
-        ->assertTableColumnExists('message', fn (TextColumn $column): bool => $column->getLabel() === 'Nachricht')
-        ->assertTableColumnExists('created_at', fn (TextColumn $column): bool => $column->getLabel() === 'Erstellt am');
+        ->assertSeeText(['Nachricht', 'Benutzer', 'Erstellt am'])
+        ->mountAction(TestAction::make('edit')->table($update))
+        ->assertSchemaComponentExists('user_id', null, fn (Select $field): bool => $field->getLabel() === 'Benutzer'
+            && $field->getHint() === 'Benutzer, welcher den Vorfall gemeldet hat.');
 
     expect(ComponentsRelationManager::getTitle($incident, EditIncident::class))->toBe('Komponenten');
 });
