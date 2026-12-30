@@ -4,6 +4,7 @@ namespace Cachet\Filament\Widgets;
 
 use Cachet\Cachet;
 use Filament\Widgets\Widget;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
@@ -93,13 +94,13 @@ class Feed extends Widget
             }
 
             return $posts;
+        } catch (ConnectionException) {
+            // Offline installations cannot reach the optional feed.
+            Log::debug('Could not connect to the Cachet blog feed.');
+
+            return [];
         } catch (Throwable $e) {
-            // The feed is decoration on the dashboard: a server without
-            // outbound internet should not log an error every cache period.
-            Log::debug('Could not fetch the Cachet blog feed.', [
-                'uri' => $uri,
-                'exception' => $e->getMessage(),
-            ]);
+            report($e);
 
             return [];
         } finally {

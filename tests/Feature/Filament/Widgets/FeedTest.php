@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Filament\Widgets;
 
+use Cachet\Filament\Pages\Dashboard;
 use Cachet\Filament\Widgets\Feed;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 use function Pest\Livewire\livewire;
 
@@ -57,28 +60,38 @@ it('renders the empty state when the feed cannot be fetched', function () {
     $component->assertSee('No blog posts were found.');
 });
 
-it('logs a failed feed fetch at debug level instead of reporting it', function () {
-    Http::fake([
-        '*' => fn () => throw new \Illuminate\Http\Client\ConnectionException('cURL error 7'),
-    ]);
+it('logs connection failures at debug level without reporting them', function () {
+    Exceptions::fake();
+    Http::fake(['*' => Http::failedConnection()]);
     Log::spy();
 
-    livewire(Feed::class)->assertSuccessful();
+    livewire(Feed::class)->assertSuccessful()->assertSee('No blog posts were found.');
 
+    Exceptions::assertNothingReported();
     Log::shouldHaveReceived('debug')
         ->withArgs(fn (string $message): bool => str_contains($message, 'Cachet blog feed'))
         ->once();
     Log::shouldNotHaveReceived('error');
 });
 
+it('reports unexpected feed failures and renders the empty state', function () {
+    Exceptions::fake();
+    $failure = new RuntimeException('Unexpected feed failure');
+    Http::fake(fn () => throw $failure);
+
+    livewire(Feed::class)->assertSuccessful()->assertSee('No blog posts were found.');
+
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception === $failure);
+});
+
 it('can be disabled from the dashboard', function () {
     config(['cachet.feed.enabled' => false]);
 
-    expect((new \Cachet\Filament\Pages\Dashboard())->getWidgets())
+    expect((new Dashboard)->getWidgets())
         ->not->toContain(Feed::class);
 
     config(['cachet.feed.enabled' => true]);
 
-    expect((new \Cachet\Filament\Pages\Dashboard())->getWidgets())
+    expect((new Dashboard)->getWidgets())
         ->toContain(Feed::class);
 });
