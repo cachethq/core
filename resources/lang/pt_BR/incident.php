@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => 'Nenhum incidente reportado.',
     'affected_components_header' => 'Componentes Afetados',
     'timeline' => [
-        'past_incidents_header' => 'Incidentes Anteriores',
+        'past_incidents_header' => 'Linha do tempo dos incidentes',
         'recent_incidents_header' => 'Incidentes Recentes',
         'no_incidents_reported_between' => 'Nenhum incidente reportado entre :from e :to',
         'navigate' => [

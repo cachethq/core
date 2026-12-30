@@ -923,6 +923,19 @@ it('renders the status page in the configured locale', function () {
     expect(app()->getLocale())->toBe('de');
 });
 
+it('uses a neutral timeline heading for ongoing incidents in an earlier period', function () {
+    AppSettings::fake(['locale' => 'de', 'active_incidents_only' => false, 'recent_incidents_only' => false]);
+    Incident::factory()->create([
+        'name' => 'API-Ausfall',
+        'status' => IncidentStatusEnum::identified,
+        'occurred_at' => now()->subDays(9),
+    ]);
+
+    $this->get(route('cachet.status-page', ['from' => now()->subDays(9)->toDateString()]))
+        ->assertSeeTextInOrder(['API-Ausfall', 'Zeitlicher Verlauf der Vorfälle', 'API-Ausfall'])
+        ->assertDontSeeText('Vergangene Vorfälle');
+});
+
 it('does not error when the from query parameter is malformed', function () {
     AppSettings::fake(['active_incidents_only' => false]);
 

@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => '보고된 사고가 없습니다.',
     'affected_components_header' => '영향받는 구성 요소',
     'timeline' => [
-        'past_incidents_header' => '과거 사고',
+        'past_incidents_header' => '사고 타임라인',
         'recent_incidents_header' => '최근 사고',
         'no_incidents_reported_between' => ':from부터 :to까지 보고된 사고가 없습니다',
         'navigate' => [
