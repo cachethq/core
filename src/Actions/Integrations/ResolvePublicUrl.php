@@ -3,6 +3,7 @@
 namespace Cachet\Actions\Integrations;
 
 use Cachet\Data\ResolvedPublicUrl;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 
 class ResolvePublicUrl
@@ -53,7 +54,7 @@ class ResolvePublicUrl
 
         $scheme = strtolower($parts['scheme']);
 
-        if (! in_array($scheme, ['http', 'https'], true) || isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment'])) {
+        if (! in_array($scheme, ['http', 'https'], true) || Arr::hasAny($parts, ['user', 'pass', 'query', 'fragment'])) {
             throw new InvalidArgumentException('The URL is invalid.');
         }
 

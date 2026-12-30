@@ -3,8 +3,8 @@
 namespace Tests\Feature\Filament\Integrations;
 
 use Cachet\Filament\Pages\Integrations\OhDear;
+use Cachet\Models\Component;
 use Filament\Facades\Filament;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Workbench\App\User;
 
@@ -34,24 +34,29 @@ it('rejects private import URLs before sending a request', function () {
     Http::assertNothingSent();
 });
 
-it('imports from a validated public URL', function () {
+it('only imports a valid feed from a successful response', function (int $status) {
     Http::preventStrayRequests();
-
     Http::fake([
         'https://93.184.216.34/json' => Http::response([
-            'sites' => [],
+            'sites' => ['ungrouped' => [['label' => 'Website', 'url' => 'https://example.com', 'status' => 'up']]],
             'summarizedStatus' => ['status' => 'up'],
-        ]),
+            'updatesPerDay' => [],
+        ], $status, $status === 302 ? ['Location' => 'https://example.com/json'] : []),
     ]);
 
-    livewire(OhDear::class)
-        ->fillForm([
-            'url' => 'https://93.184.216.34',
-            'import_sites' => false,
-            'import_incidents' => false,
-        ])
-        ->call('importFeed')
-        ->assertHasNoFormErrors();
+    $page = livewire(OhDear::class)
+        ->fillForm(['url' => 'https://93.184.216.34'])
+        ->call('importFeed');
 
-    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://93.184.216.34/json');
-});
+    Http::assertSentCount(1);
+
+    if ($status === 200) {
+        $page->assertHasNoFormErrors();
+        $this->assertDatabaseHas(Component::class, ['link' => 'https://example.com']);
+
+        return;
+    }
+
+    $page->assertHasFormErrors(['url']);
+    $this->assertDatabaseMissing(Component::class, ['link' => 'https://example.com']);
+})->with([200, 302, 404, 500]);

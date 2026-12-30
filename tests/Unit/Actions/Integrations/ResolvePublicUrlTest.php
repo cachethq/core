@@ -29,6 +29,12 @@ it('rejects non-public destinations', function (string $url) {
     'site-local IPv6' => 'http://[fec0::1]',
 ]);
 
-it('rejects unsupported URL schemes', function () {
-    app(ResolvePublicUrl::class)->handle('file:///etc/passwd');
-})->throws(InvalidArgumentException::class);
+it('rejects unsupported URL parts', function (string $url) {
+    app(ResolvePublicUrl::class)->handle($url);
+})->throws(InvalidArgumentException::class)->with([
+    'scheme' => 'file:///etc/passwd',
+    'username' => 'https://user@93.184.216.34',
+    'credentials' => 'https://user:password@93.184.216.34',
+    'query' => 'https://93.184.216.34/status?lang=en',
+    'fragment' => 'https://93.184.216.34/status#overview',
+]);

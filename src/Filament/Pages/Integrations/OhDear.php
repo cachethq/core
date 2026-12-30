@@ -16,7 +16,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 
@@ -115,16 +114,14 @@ class OhDear extends Page
 
             $resolvedUrl = $resolvePublicUrlAction->handle($this->url);
 
-            $ohDear = Http::withOptions([
+            $response = Http::withOptions([
                 'allow_redirects' => false,
                 'curl' => [$curlResolveOption => [$resolvedUrl->curlResolve()]],
             ])
                 ->connectTimeout(5)
                 ->timeout(10)
                 ->withUserAgent(Cachet::USER_AGENT)
-                ->get($resolvedUrl->url)
-                ->throw()
-                ->json();
+                ->get($resolvedUrl->url);
         } catch (InvalidArgumentException) {
             $this->addError('url', __('cachet::integrations.oh_dear.provided_url_invalid'));
 
@@ -133,11 +130,10 @@ class OhDear extends Page
             $this->addError('url', $e->getMessage());
 
             return;
-        } catch (RequestException $e) {
-            $this->addError('url', __('cachet::integrations.oh_dear.provided_url_invalid'));
-
-            return;
         }
+
+        // A redirect can carry a feed body even when redirects are disabled.
+        $ohDear = $response->successful() ? $response->json() : null;
 
         if (! isset($ohDear['sites'], $ohDear['summarizedStatus'])) {
             $this->addError('url', __('cachet::integrations.oh_dear.provided_url_invalid'));
