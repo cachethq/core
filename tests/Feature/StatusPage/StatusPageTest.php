@@ -876,11 +876,8 @@ it('marks the page for conditional metrics loading only when a metric chart exis
         ->assertSee('x-on:keydown.end.prevent', escape: false);
 });
 
-it('can hide component group statuses', function () {
-    $settings = app(AppSettings::class);
-    $settings->display_system_status = false;
-    $settings->show_component_group_status = false;
-    $settings->save();
+it('shows the configured component group summary', function (bool $showStatus, int $count, string $summary) {
+    AppSettings::fake(['display_system_status' => false, 'show_component_group_status' => $showStatus]);
 
     $group = ComponentGroup::factory()->create(['name' => 'Core services']);
     $firstComponent = Component::factory()->create([
@@ -888,18 +885,25 @@ it('can hide component group statuses', function () {
         'status' => ComponentStatusEnum::major_outage,
     ]);
     $secondComponent = Component::factory()->create(['component_group_id' => $group->id]);
-    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating]);
-    $incident->components()->attach([$firstComponent->id, $secondComponent->id]);
+    $incidents = Incident::factory()->count($count)->create(['status' => IncidentStatusEnum::investigating]);
+    foreach ($incidents as $incident) {
+        $incident->components()->attach([$firstComponent->id, $secondComponent->id]);
+    }
 
-    $page = $this->get(route('cachet.status-page'))
-        ->assertOk()
-        ->getContent();
+    $page = str($this->get(route('cachet.status-page'))->assertOk()->getContent());
+    $header = $page->after('data-component-group-id="'.$group->id.'"')->before('</button>');
 
-    expect($page)
-        ->toContain('Core services')
-        ->toContain('1 Incident')
-        ->not->toMatch('/Core services\s*<\\/h2>\s*<span[^>]*>\s*Major outage\s*<\\/span>/');
-});
+    expect($header->after('data-slot="status"')->after('>')->stripTags()->squish()->toString())->toBe($summary);
+    if (! $showStatus) {
+        expect($header->toString())->toContain('text-zinc-600 dark:text-zinc-300');
+    }
+})->with([
+    'status only' => [true, 0, 'Major outage'],
+    'one shared incident' => [true, 1, 'Major outage · 1 Incident'],
+    'multiple incidents' => [true, 2, 'Major outage · 2 Incidents'],
+    'hidden status without incidents' => [false, 0, '0 Incidents'],
+    'hidden status with an incident' => [false, 1, '1 Incident'],
+]);
 
 it('can display component tags', function () {
     $component = Component::factory()->create(['description' => null]);
