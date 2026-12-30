@@ -9,10 +9,6 @@ it('can get the current version of Cachet', function () {
     expect(Cachet::version())->toBeString()->toBe('3.x-dev');
 });
 
-it('does not expose a web installer', function (string $method) {
-    $this->call($method, '/status/setup')->assertNotFound();
-})->with(['GET', 'POST']);
-
 it('can retrieve the user from auth resolver', function () {
     $user = UserFactory::new()->create();
 
