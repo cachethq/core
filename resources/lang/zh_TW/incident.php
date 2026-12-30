@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => '沒有回報任何事件。',
     'affected_components_header' => '受影響的元件',
     'timeline' => [
-        'past_incidents_header' => '過去的事件',
+        'past_incidents_header' => '事件時間軸',
         'recent_incidents_header' => '最近的事件',
         'no_incidents_reported_between' => ':from 至 :to 之間沒有回報任何事件',
         'date_range_label' => '事件日期範圍',

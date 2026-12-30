@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => 'Er zijn geen incidenten gemeld.',
     'affected_components_header' => 'Getroffen componenten',
     'timeline' => [
-        'past_incidents_header' => 'Eerdere incidenten',
+        'past_incidents_header' => 'Tijdlijn van incidenten',
         'recent_incidents_header' => 'Recente incidenten',
         'no_incidents_reported_between' => 'Geen incidenten gemeld tussen :from en :to',
         'navigate' => [

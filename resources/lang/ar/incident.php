@@ -15,7 +15,7 @@ return [
     'no_incidents_reported' => 'لم يُبلَّغ عن أي حوادث.',
     'affected_components_header' => 'المكوّنات المتأثرة',
     'timeline' => [
-        'past_incidents_header' => 'الحوادث السابقة',
+        'past_incidents_header' => 'التسلسل الزمني للحوادث',
         'recent_incidents_header' => 'الحوادث الأخيرة',
         'no_incidents_reported_between' => 'لم يُبلَّغ عن أي حوادث بين :from و:to',
         'date_range_label' => 'نطاق تاريخ الحادثة',
