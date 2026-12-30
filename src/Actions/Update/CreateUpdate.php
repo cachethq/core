@@ -39,8 +39,9 @@ class CreateUpdate
             $resource->updates()->save($update);
 
             if ($resource instanceof Incident) {
-                $this->syncIncidentStatus->handle($resource);
+                // A status change dispatches the webhook with the incident's current impacts.
                 $this->syncIncidentComponents($resource, $data);
+                $this->syncIncidentStatus->handle($resource);
             }
         });
 
@@ -58,11 +59,7 @@ class CreateUpdate
     }
 
     /**
-     * Apply the component statuses carried by an incident update.
-     *
-     * Recording an update is often how operators move the affected components
-     * on, so the update can carry new statuses for them. Components not already
-     * impacted by the incident are attached to it.
+     * Attach or update only the components named in this update.
      */
     private function syncIncidentComponents(Incident $incident, CreateIncidentUpdateRequestData|CreateScheduleUpdateRequestData $data): void
     {
@@ -76,6 +73,7 @@ class CreateUpdate
             ]);
 
         $incident->components()->syncWithoutDetaching($components->all());
+        $incident->unsetRelation('components')->unsetRelation('incidentComponents');
     }
 
     /**

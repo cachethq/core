@@ -95,6 +95,31 @@ it('includes saved component impacts in the incident creation webhook', function
         ]);
 })->with(['dashboard', 'api']);
 
+it('reports changed and omitted components in the incident update webhook', function () {
+    Sanctum::actingAs(User::factory()->create(), ['incident-updates.manage']);
+    $incident = Incident::factory()->create(['status' => IncidentStatusEnum::investigating]);
+    [$api, $web] = Component::factory(2)->create();
+    $incident->components()->attach([
+        $api->id => ['component_status' => ComponentStatusEnum::major_outage],
+        $web->id => ['component_status' => ComponentStatusEnum::partial_outage],
+    ]);
+    WebhookSubscription::factory()->selectedEvents([WebhookEventEnum::incident_updated])->create();
+
+    $this->postJson("/status/api/incidents/{$incident->id}/updates", [
+        'status' => IncidentStatusEnum::identified->value,
+        'message' => 'The API is recovering.',
+        'components' => [
+            ['id' => $api->id, 'status' => ComponentStatusEnum::performance_issues->value],
+        ],
+    ])->assertCreated();
+
+    $body = Queue::pushed(CallWebhookJob::class)->sole()->payload['body'];
+    expect($body['affected_components'])->toEqualCanonicalizing([
+        ['id' => $api->id, 'name' => $api->name, 'status' => ComponentStatusEnum::performance_issues->value],
+        ['id' => $web->id, 'name' => $web->name, 'status' => ComponentStatusEnum::partial_outage->value],
+    ]);
+});
+
 it('does not queue a webhook for a rolled back incident', function () {
     WebhookSubscription::factory()->selectedEvents([WebhookEventEnum::incident_created])->create();
 

@@ -111,6 +111,7 @@ it('updates the impacted components when the update carries component statuses',
     $incident->components()->attach($component->id, [
         'component_status' => ComponentStatusEnum::major_outage,
     ]);
+    $incident->load('components');
 
     $data = CreateIncidentUpdateRequestData::from([
         'message' => 'The API is recovering.',
@@ -122,7 +123,7 @@ it('updates the impacted components when the update carries component statuses',
 
     app(CreateUpdate::class)->handle($incident, $data);
 
-    expect($incident->components()->first()->pivot->component_status)
+    expect($incident->components->sole()->pivot->component_status)
         ->toEqual(ComponentStatusEnum::performance_issues);
 });
 

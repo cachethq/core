@@ -193,13 +193,14 @@ it('can create an incident update', function () {
     ]);
 });
 
-it('can create an incident update that moves its component statuses', function () {
+it('changes only the component statuses supplied with an incident update', function () {
     Sanctum::actingAs(User::factory()->create(), ['incident-updates.manage']);
 
     $incident = Incident::factory()->create();
-    $component = Component::factory()->create();
-    $incident->components()->attach($component->id, [
-        'component_status' => ComponentStatusEnum::major_outage,
+    [$component, $omitted] = Component::factory(2)->create();
+    $incident->components()->attach([
+        $component->id => ['component_status' => ComponentStatusEnum::major_outage],
+        $omitted->id => ['component_status' => ComponentStatusEnum::partial_outage],
     ]);
 
     $response = postJson("/status/api/incidents/{$incident->id}/updates", [
@@ -212,8 +213,10 @@ it('can create an incident update that moves its component statuses', function (
 
     $response->assertCreated();
 
-    expect($incident->components()->first()->pivot->component_status)
-        ->toEqual(ComponentStatusEnum::performance_issues);
+    expect($incident->components->pluck('pivot.component_status', 'id')->all())->toEqual([
+        $component->id => ComponentStatusEnum::performance_issues,
+        $omitted->id => ComponentStatusEnum::partial_outage,
+    ]);
 });
 
 it('rejects an incident update with an unknown component', function () {
