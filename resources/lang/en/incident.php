@@ -92,9 +92,12 @@ return [
         'success_body' => 'You posted a new update to :name.',
         'form' => [
             'message_label' => 'Message',
-            'status_label' => 'Status',
+            'status_label' => 'Incident status',
             'user_label' => 'User',
             'user_helper' => 'The user who reported the incident.',
+            'components_label' => 'Affected components',
+            'components_helper' => 'Remove a row to skip that component in this update. This won’t detach it from the incident.',
+            'components_add_action_label' => 'Add affected component',
         ],
     ],
     'overview' => [

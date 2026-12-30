@@ -4,6 +4,7 @@ namespace Cachet\Actions\Update;
 
 use Cachet\Actions\Incident\SyncIncidentStatus;
 use Cachet\Actions\Schedule\NotifyScheduleCompletedSubscribers;
+use Cachet\Data\Requests\Incident\IncidentComponentRequestData;
 use Cachet\Data\Requests\IncidentUpdate\CreateIncidentUpdateRequestData;
 use Cachet\Data\Requests\ScheduleUpdate\CreateScheduleUpdateRequestData;
 use Cachet\Enums\ScheduleStatusEnum;
@@ -31,13 +32,15 @@ class CreateUpdate
     {
         $update = new Update(array_merge(
             ['user_id' => $user?->getAuthIdentifier()],
-            $data->except('completedAt')->toArray()
+            $data->except('completedAt', 'components')->toArray()
         ));
 
-        DB::transaction(function () use ($resource, $update): void {
+        DB::transaction(function () use ($resource, $update, $data): void {
             $resource->updates()->save($update);
 
             if ($resource instanceof Incident) {
+                // A status change dispatches the webhook with the incident's current impacts.
+                $this->syncIncidentComponents($resource, $data);
                 $this->syncIncidentStatus->handle($resource);
             }
         });
@@ -53,6 +56,24 @@ class CreateUpdate
         }
 
         return $update;
+    }
+
+    /**
+     * Attach or update only the components named in this update.
+     */
+    private function syncIncidentComponents(Incident $incident, CreateIncidentUpdateRequestData|CreateScheduleUpdateRequestData $data): void
+    {
+        if (! $data instanceof CreateIncidentUpdateRequestData || $data->components === []) {
+            return;
+        }
+
+        $components = collect($data->components)
+            ->mapWithKeys(fn (IncidentComponentRequestData $component): array => [
+                $component->id => ['component_status' => $component->status->value],
+            ]);
+
+        $incident->components()->syncWithoutDetaching($components->all());
+        $incident->unsetRelation('components')->unsetRelation('incidentComponents');
     }
 
     /**
