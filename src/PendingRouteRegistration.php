@@ -5,7 +5,6 @@ namespace Cachet;
 use Cachet\Http\Controllers\Auth\VerifyEmailController;
 use Cachet\Http\Controllers\HealthController;
 use Cachet\Http\Controllers\RssController;
-use Cachet\Http\Controllers\Setup\SetupController;
 use Cachet\Http\Controllers\SlackRssController;
 use Cachet\Http\Controllers\StatusPage\ComponentBadgeController;
 use Cachet\Http\Controllers\StatusPage\HistoryController;
@@ -43,9 +42,6 @@ class PendingRouteRegistration
                 $router->get('/schedules/{schedule}', [StatusPageController::class, 'schedule'])->name('status-page.schedule');
                 $router->get('/badge.svg', StatusBadgeController::class)->name('status-page.badge');
                 $router->get('/components/{component}/badge.svg', ComponentBadgeController::class)->name('status-page.component.badge');
-
-                $router->get('/setup', [SetupController::class, 'index'])->name('setup.index');
-                $router->post('/setup', [SetupController::class, 'store'])->name('setup.store');
 
                 $router->get('/subscribe', [SubscriberController::class, 'create'])->name('subscribers.create');
                 $router->post('/subscribe', [SubscriberController::class, 'store'])
