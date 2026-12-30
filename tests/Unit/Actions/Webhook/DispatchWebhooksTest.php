@@ -1,15 +1,24 @@
 <?php
 
 use Cachet\Actions\Webhook\DispatchWebhooks;
+use Cachet\Enums\ComponentStatusEnum;
+use Cachet\Enums\IncidentStatusEnum;
 use Cachet\Enums\WebhookEventEnum;
 use Cachet\Events\Components\ComponentCreated;
 use Cachet\Filament\Resources\Incidents\IncidentResource;
+use Cachet\Filament\Resources\Incidents\Pages\CreateIncident;
 use Cachet\Models\Component;
 use Cachet\Models\Incident;
 use Cachet\Models\Schedule;
 use Cachet\Models\WebhookSubscription;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Sanctum\Sanctum;
 use Spatie\WebhookServer\CallWebhookJob;
+use Workbench\App\User;
+
+use function Pest\Livewire\livewire;
 
 beforeEach(function () {
     Queue::fake();
@@ -49,6 +58,51 @@ it('dispatches subscriptions configured for all events', function () {
     Component::factory()->create();
 
     Queue::assertPushed(CallWebhookJob::class, 1);
+});
+
+it('includes saved component impacts in the incident creation webhook', function (string $source) {
+    [$api, $web] = Component::factory(2)->create();
+    WebhookSubscription::factory()->selectedEvents([WebhookEventEnum::incident_created])->create();
+    $user = User::factory()->create(['is_admin' => true]);
+    $incident = ['name' => 'Outage', 'message' => 'Investigating', 'status' => IncidentStatusEnum::investigating->value];
+
+    if ($source === 'dashboard') {
+        Filament::setCurrentPanel(Filament::getPanel('cachet'));
+        $this->actingAs($user);
+        livewire(CreateIncident::class)
+            ->fillForm($incident + [
+                'private_note' => 'Internal ticket',
+                'incidentComponents' => [
+                    ['component_id' => $api->id, 'component_status' => ComponentStatusEnum::major_outage->value],
+                    ['component_id' => $web->id, 'component_status' => ComponentStatusEnum::partial_outage->value],
+                ],
+            ])->call('create')->assertHasNoFormErrors();
+    } else {
+        Sanctum::actingAs($user, ['incidents.manage']);
+        $this->postJson('/status/api/incidents', $incident + [
+            'components' => [
+                ['id' => $api->id, 'status' => ComponentStatusEnum::major_outage->value],
+                ['id' => $web->id, 'status' => ComponentStatusEnum::partial_outage->value],
+            ],
+        ])->assertCreated();
+    }
+
+    $body = Queue::pushed(CallWebhookJob::class)->sole()->payload['body'];
+    expect($body)->not->toHaveKey('private_note')
+        ->and($body['affected_components'])->toEqualCanonicalizing([
+            ['id' => $api->id, 'name' => $api->name, 'status' => ComponentStatusEnum::major_outage->value],
+            ['id' => $web->id, 'name' => $web->name, 'status' => ComponentStatusEnum::partial_outage->value],
+        ]);
+})->with(['dashboard', 'api']);
+
+it('does not queue a webhook for a rolled back incident', function () {
+    WebhookSubscription::factory()->selectedEvents([WebhookEventEnum::incident_created])->create();
+
+    DB::beginTransaction();
+    Incident::factory()->create();
+    DB::rollBack();
+
+    Queue::assertNotPushed(CallWebhookJob::class);
 });
 
 it('dispatches schedule lifecycle webhooks to the matching subscriptions', function () {
@@ -111,6 +165,7 @@ it('redacts private notes from queued dashboard incident webhooks', function () 
         Queue::assertPushed(CallWebhookJob::class, function (CallWebhookJob $job) use ($event): bool {
             return $job->payload['event'] === $event->value
                 && $job->payload['body']['name'] === 'Updated public name'
+                && $job->payload['body']['affected_components'] === []
                 && $job->payload['body']['updates'][0]['message'] === 'Public update'
                 && ! str_contains(json_encode($job->payload), 'private_note')
                 && ! str_contains(json_encode($job->payload), 'Internal ticket SEC-482');

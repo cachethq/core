@@ -324,7 +324,16 @@ class Incident extends Model implements Metable
             return $data;
         };
 
-        return $redact($this->toArray());
+        // Report the impact of this incident, independent of previously loaded relationships.
+        $payload = $redact($this->toArray());
+        $payload['affected_components'] = $this->components()->get(['components.id', 'components.name'])
+            ->map(fn (Component $component): array => [
+                'id' => $component->id,
+                'name' => $component->name,
+                'status' => $component->pivot->component_status?->value,
+            ])->all();
+
+        return $payload;
     }
 
     /**

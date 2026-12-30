@@ -14,6 +14,9 @@ class CreateIncident extends CreateRecord
 
     protected static string $resource = IncidentResource::class;
 
+    /** Save the component repeater before IncidentCreated is dispatched. */
+    protected ?bool $hasDatabaseTransactions = true;
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         return $this->extractMetaFormData($data);
