@@ -6,7 +6,7 @@ use Cachet\Cachet;
 use Cachet\Concerns\CachetUser;
 use Illuminate\Database\Eloquent\Model;
 
-class UserPolicy
+class UserResourcePolicy
 {
     public function viewAny(CachetUser $user): bool
     {

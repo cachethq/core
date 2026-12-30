@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cachet\Filament\Resources\ApiKeys\Pages;
 
 use Cachet\Filament\Resources\ApiKeys\ApiKeyResource;
+use Cachet\Filament\Resources\Users\UserResource;
 use Cachet\Models\Subscriber;
 use Cachet\Models\User;
 use Carbon\Carbon;
@@ -26,7 +27,7 @@ class CreateApiKey extends CreateRecord
         $abilities = $data['abilities'] ?? [];
 
         if ($abilities === [] || in_array('*', $abilities, true)) {
-            Gate::forUser($user)->authorize('issueFullAccessApiToken', $user::class);
+            Gate::forUser($user)->authorize('issueFullAccessApiToken', UserResource::class);
             $abilities = ['*'];
         }
 

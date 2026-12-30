@@ -14,6 +14,7 @@ use Cachet\Commands\SendBeaconCommand;
 use Cachet\Commands\VersionCommand;
 use Cachet\Database\Seeders\DatabaseSeeder;
 use Cachet\Database\Seeders\DemoMetricSeeder;
+use Cachet\Filament\Resources\Users\UserResource;
 use Cachet\Listeners\SendWebhookListener;
 use Cachet\Listeners\WebhookCallEventListener;
 use Cachet\Mcp\CachetServer;
@@ -25,7 +26,7 @@ use Cachet\Models\Schedule;
 use Cachet\Models\Subscriber;
 use Cachet\Models\WebhookAttempt;
 use Cachet\Policies\SubscriberPolicy;
-use Cachet\Policies\UserPolicy;
+use Cachet\Policies\UserResourcePolicy;
 use Cachet\Settings\AppSettings;
 use Cachet\Settings\MailSettings;
 use Cachet\View\Composers\MailThemeComposer;
@@ -147,12 +148,11 @@ class CachetCoreServiceProvider extends ServiceProvider
     }
 
     /**
-     * Register policies for Cachet's models and the configured user model.
+     * Scope user permissions to the dashboard without replacing the host's user policy.
      */
     private function registerPolicies(): void
     {
-        Gate::policy(Models\User::class, UserPolicy::class);
-        Gate::policy(config('cachet.user_model'), UserPolicy::class);
+        Gate::policy(UserResource::class, UserResourcePolicy::class);
         Gate::policy(Subscriber::class, SubscriberPolicy::class);
     }
 
