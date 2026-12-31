@@ -47,26 +47,20 @@ it('creates a metric point with a default value', function () {
     Event::assertDispatched(MetricPointCreated::class);
 });
 
-it('increments the counter if within the metric\'s threshold', function () {
+it('adds a default reading within the threshold without creating another point', function () {
+    $this->travelTo(now()->startOfMinute());
     Event::fake();
-    $metric = Metric::factory()->hasMetricPoints(1, [
-        'created_at' => now()->startOfMinute(),
-    ])->create([
+    $metric = Metric::factory()->create([
+        'default_value' => 2.5,
         'threshold' => 1,
     ]);
 
-    $point = app(CreateMetricPoint::class)->handle($metric, CreateMetricPointRequestData::from([
-        'value' => 1,
-    ]));
+    app(CreateMetricPoint::class)->handle($metric, CreateMetricPointRequestData::from(['value' => 4]));
+    $point = app(CreateMetricPoint::class)->handle($metric);
 
-    expect($point)->toBeInstanceOf(MetricPoint::class);
-    $this->assertDatabaseHas('metric_points', [
-        'metric_id' => $metric->id,
-        'value' => 1,
-        'counter' => 2,
-    ]);
+    expect($point->fresh())->counter->toBe(2)->calculated_value->toBe(6.5);
     $this->assertDatabaseCount('metric_points', 1);
-    Event::assertDispatched(MetricPointCreated::class);
+    Event::assertDispatchedTimes(MetricPointCreated::class, 1);
 });
 
 it('creates a metric point if it is outside of the metric\'s threshold', function () {

@@ -33,10 +33,7 @@ class MetricPointController extends Controller
     {
         $this->ensureMetricVisible($metric);
 
-        $query = MetricPoint::query()
-            ->where('metric_id', $metric->id);
-
-        $points = QueryBuilder::for($query)
+        $points = QueryBuilder::for($metric->metricPoints())
             ->allowedIncludes(['metric'])
             ->allowedSorts(['id', 'value', 'created_at'])
             ->simplePaginate(Number::clamp($request->integer('per_page', 15), min: 1, max: 100));
@@ -65,7 +62,7 @@ class MetricPointController extends Controller
     {
         $this->ensureMetricVisible($metric);
 
-        $metricPointQuery = QueryBuilder::for(MetricPoint::class)
+        $metricPointQuery = QueryBuilder::for($metric->metricPoints())
             ->allowedIncludes(['metric'])
             ->find($metricPoint->id);
 

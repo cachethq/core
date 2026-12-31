@@ -9,6 +9,7 @@ use Cachet\Filament\Resources\Incidents\IncidentResource;
 use Cachet\Filament\Resources\Incidents\Pages\CreateIncident;
 use Cachet\Models\Component;
 use Cachet\Models\Incident;
+use Cachet\Models\Metric;
 use Cachet\Models\Schedule;
 use Cachet\Models\WebhookSubscription;
 use Filament\Facades\Filament;
@@ -58,6 +59,24 @@ it('dispatches subscriptions configured for all events', function () {
     Component::factory()->create();
 
     Queue::assertPushed(CallWebhookJob::class, 1);
+});
+
+it('sends one creation webhook per metric point without the parent metric or internal total', function () {
+    Sanctum::actingAs(User::factory()->create(), ['metric-points.manage']);
+    $metric = Metric::factory()->create();
+    WebhookSubscription::factory()->selectedEvents([WebhookEventEnum::metric_point_created])->create();
+
+    foreach ([10, 7] as $value) {
+        $this->postJson("/status/api/metrics/{$metric->id}/points", [
+            'value' => $value,
+            'timestamp' => '2026-01-01 12:00:00',
+        ])->assertCreated();
+    }
+
+    expect(Queue::pushed(CallWebhookJob::class)->sole()->payload['body'])
+        ->toMatchArray(['metric_id' => $metric->id, 'value' => 10, 'counter' => 1])
+        ->not->toHaveKey('metric')
+        ->not->toHaveKey('sum_value');
 });
 
 it('includes saved component impacts in the incident creation webhook', function (string $source) {

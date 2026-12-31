@@ -1,5 +1,6 @@
 <?php
 
+use Cachet\Enums\MetricTypeEnum;
 use Cachet\Enums\ResourceVisibilityEnum;
 use Cachet\Models\Metric;
 use Cachet\Models\MetricPoint;
@@ -108,6 +109,28 @@ it('can create a metric point', function () {
         'calculated_value' => 10,
     ]);
 });
+
+it('aggregates unequal readings until the threshold is reached', function (MetricTypeEnum $type, float $expected) {
+    Sanctum::actingAs(User::factory()->create(), ['metric-points.manage']);
+    $metric = Metric::factory()->create(['calc_type' => $type, 'threshold' => 3]);
+    $url = "/status/api/metrics/{$metric->id}/points";
+
+    foreach ([10, 0, 3.5] as $minute => $value) {
+        $response = postJson($url, ['value' => $value, 'timestamp' => "2026-01-01 12:0{$minute}:00"])->assertCreated();
+    }
+
+    $response->assertJsonPath('data.attributes.calculated_value', $expected);
+    postJson($url, ['value' => 7, 'timestamp' => '2026-01-01 12:03:00'])->assertCreated();
+
+    getJson($url.'?sort=id')->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.attributes.value', 10)
+        ->assertJsonPath('data.0.attributes.counter', 3)
+        ->assertJsonPath('data.0.attributes.calculated_value', $expected)
+        ->assertJsonPath('data.1.attributes.calculated_value', 7);
+})->with([
+    'sum' => [MetricTypeEnum::sum, 13.5],
+    'average' => [MetricTypeEnum::average, 4.5],
+]);
 
 it('cannot create a metric point with an invalid timestamp', function () {
     Sanctum::actingAs(User::factory()->create(), ['metric-points.manage']);
