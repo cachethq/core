@@ -91,7 +91,7 @@ it('does not let a worker with an old manifest revoke a newer activation', funct
 
     config(['cachet.plugins' => $current]);
     expect($manager->activationId('monitor', Capability::Operations))->toBe($token);
-    $this->assertDatabaseCount('cachet_plugin_events', 1);
+    $this->assertDatabaseCount('plugin_events', 1);
 });
 
 it('requires fresh approval after host ownership ends even for identical capabilities', function () {
@@ -117,7 +117,7 @@ it('requires fresh approval after host ownership ends even for identical capabil
     expect($optional->isEnabled('monitor', Capability::Operations))->toBeFalse();
     $optional->enable('monitor', 'cli');
     expect($optional->activationId('monitor', Capability::Operations))->toBeString()->not->toBe($first)->not->toBe($managed);
-    $this->assertDatabaseCount('cachet_plugin_events', 4);
+    $this->assertDatabaseCount('plugin_events', 4);
 });
 
 it('keeps the same worker in sync with idempotent operator commands', function () {
@@ -136,7 +136,7 @@ it('keeps the same worker in sync with idempotent operator commands', function (
     expect($state->isEnabled('monitor', Capability::Operations))->toBeFalse();
     app(PluginManager::class)->enable('monitor', 'user:42');
     expect($state->activationId('monitor', Capability::Operations))->toBeString()->not->toBe($token);
-    expect(DB::table('cachet_plugin_events')->orderBy('id')->pluck('actor')->all())->toBe(['cli', 'cli', 'user:42']);
+    expect(DB::table('plugin_events')->orderBy('id')->pluck('actor')->all())->toBe(['cli', 'cli', 'user:42']);
 });
 
 it('rejects invalid registrations without exposing internal errors', function (array $config) {
@@ -234,18 +234,18 @@ it('requires completed local MFA to reconcile a removed authentication plugin', 
         ->fillForm(['email' => $admin->email, 'password' => 'password'])->call('authenticate');
     $this->assertGuest();
     $this->artisan('cachet:plugins:sync')->expectsOutputToContain(__('cachet::plugins.recovery'))->assertFailed();
-    $this->assertDatabaseCount('cachet_plugin_events', 1);
+    $this->assertDatabaseCount('plugin_events', 1);
     expect(app(PluginManager::class)->isEnabled('reports', Capability::Operations))->toBeFalse();
 
     $login->set('data.multiFactor.app.code', $provider->getCurrentCode($admin))->call('authenticate')->assertRedirect();
     $this->artisan('cachet:plugins:sync')->assertSuccessful();
     expect(app(PluginManager::class)->isEnabled('reports', Capability::Operations))->toBeTrue();
-    $this->assertDatabaseHas('cachet_plugin_events', ['plugin' => 'staff', 'enabled' => false, 'actor' => 'sync']);
+    $this->assertDatabaseHas('plugin_events', ['plugin' => 'staff', 'enabled' => false, 'actor' => 'sync']);
 });
 
 it('fails closed with missing storage', function () {
     config(['cachet.plugins' => ['monitor' => ['operations' => true]]]);
-    Schema::drop('cachet_plugins');
+    Schema::drop('plugins');
     $manager = app(PluginManager::class);
     expect(fn () => $manager->activationId('monitor', Capability::Operations))->toThrow(PluginStateUnavailable::class);
     expect($manager->isEnabled('monitor', Capability::Operations))->toBeFalse();

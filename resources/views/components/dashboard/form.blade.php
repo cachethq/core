@@ -68,7 +68,7 @@
                 $id = "{$definition->id}-{$field->name}";
                 $name = "values[{$field->name}]";
                 $key = "values.{$field->name}";
-                $value = $values[$field->name] ?? "";
+                $value = $fieldValues[$field->name] ?? "";
                 $value = $restore ? old($key, $value) : $value;
                 $value = is_scalar($value) ? (string) $value : "";
                 $error = $restore && isset($errors) ? $errors->first($key) : null;
@@ -91,12 +91,16 @@
                         @if ($field->type === "select")
                             <x-filament::input.select :id="$id" :name="$name" :required="$field->required">
                                 <option value=""></option>
-                                @foreach ($options[$field->name] ?? [] as $option)
+                                @foreach ($fieldOptions[$field->name] ?? [] as $option)
                                     <option value="{{ $option["value"] }}" @selected($option["value"] === $value)>{{ $option["label"] }}</option>
                                 @endforeach
                             </x-filament::input.select>
                         @elseif ($field->type === "textarea")
                             <textarea class="fi-input w-full" id="{{ $id }}" name="{{ $name }}" rows="5" @required($field->required)>{{ $value }}</textarea>
+                        @elseif ($field->type === "number")
+                            <x-filament::input :id="$id" :name="$name" type="number" step="any" :min="$field->min" :max="$field->max" :value="$value" :required="$field->required" />
+                        @elseif ($field->url)
+                            <x-filament::input :id="$id" :name="$name" type="url" pattern="[Hh][Tt][Tt][Pp][Ss]?://[^\/\s?#]+.*" :value="$value" :required="$field->required" />
                         @else
                             <x-filament::input :id="$id" :name="$name" :value="$value" :required="$field->required" />
                         @endif

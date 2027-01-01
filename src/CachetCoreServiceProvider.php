@@ -32,6 +32,7 @@ use Cachet\Models\WebhookAttempt;
 use Cachet\Plugin\PluginState;
 use Cachet\Plugins\PluginManager;
 use Cachet\Plugins\PluginRegistry;
+use Cachet\Plugins\PluginSettingsCache;
 use Cachet\Plugins\PluginViews;
 use Cachet\Policies\SubscriberPolicy;
 use Cachet\Policies\UserResourcePolicy;
@@ -52,6 +53,7 @@ use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentColor;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -82,6 +84,7 @@ class CachetCoreServiceProvider extends ServiceProvider
         $this->app->singleton(ViewManager::class);
         $this->app->bind(PluginState::class, PluginManager::class);
         $this->app->singleton(PluginRegistry::class);
+        $this->app->scoped(PluginSettingsCache::class);
         $this->app->scoped(PluginViews::class);
         $this->app->scoped(Status::class);
 
@@ -159,6 +162,9 @@ class CachetCoreServiceProvider extends ServiceProvider
             'Cachet\Events\Schedules\*',
         ], SendWebhookListener::class);
         Event::listen([WebhookCallSucceededEvent::class, WebhookCallFailedEvent::class], WebhookCallEventListener::class);
+        Event::listen(TransactionRolledBack::class, static function (): void {
+            app()->forgetInstance(PluginSettingsCache::class);
+        });
 
         FilamentColor::register([
             'cachet' => Color::generateV3Palette('rgb(4, 193, 71)'),

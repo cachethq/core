@@ -51,7 +51,7 @@ it('checks live operations and the global schedule switch on each tick', functio
 it('returns a retryable webhook response and skips schedules during a storage outage', function () {
     Route::post('/acme/webhook', fn () => response()->noContent())->middleware(EnsureOperationsEnabled::class.':acme');
     $event = app(Schedule::class)->command('acme:sync')->when(new OperationsScheduleEnabled('acme'));
-    Schema::drop('cachet_plugins');
+    Schema::drop('plugins');
 
     $this->postJson('/acme/webhook')->assertServiceUnavailable();
     expect($event->filtersPass(app()))->toBeFalse();
@@ -64,7 +64,7 @@ it('leaves jobs for Laravel to retry when activation storage is unavailable', fu
     $command = CallQueuedClosure::create(static fn () => event('acme.processed'))
         ->through([new SkipStaleActivation('acme', $activation)]);
     $job = new FakeJob;
-    Schema::drop('cachet_plugins');
+    Schema::drop('plugins');
 
     expect(fn () => app(CallQueuedHandler::class)->call($job, ['command' => serialize($command)]))
         ->toThrow(PluginStateUnavailable::class);

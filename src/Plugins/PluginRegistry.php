@@ -2,8 +2,12 @@
 
 namespace Cachet\Plugins;
 
+use Cachet\Plugin\Definitions;
+use Cachet\Plugin\HasSettings;
 use Illuminate\Foundation\PackageManifest;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
+use Throwable;
 
 /** Host registrations take precedence over configuration and optional Composer declarations. */
 final class PluginRegistry
@@ -41,6 +45,39 @@ final class PluginRegistry
     public function generation(string $id): ?string
     {
         return $this->generations[$id] ?? null;
+    }
+
+    public function config(string $id): ?PluginConfiguration
+    {
+        $entry = $this->all()[$id] ?? null;
+        if (! is_array($entry) || strlen($id) > 255) {
+            throw new PluginException('invalid');
+        }
+
+        // Multiple capabilities can share one settings definition.
+        $classes = [];
+        foreach (['dashboard', 'authentication', 'status_page', 'settings'] as $key) {
+            $class = $entry[$key] ?? null;
+            if (is_string($class) && is_subclass_of($class, HasSettings::class)) {
+                $classes[$class] = $class;
+            } elseif ($key === 'settings' && array_key_exists($key, $entry)) {
+                throw new PluginException('invalid');
+            }
+        }
+        if (! $classes) {
+            return null;
+        }
+
+        try {
+            $plugin = app(Arr::sole($classes));
+            if ($plugin->id() !== $id) {
+                throw new PluginException('invalid');
+            }
+
+            return new PluginConfiguration($id, Definitions::settings($plugin));
+        } catch (Throwable $error) {
+            throw new PluginException('invalid', previous: $error);
+        }
     }
 
     public function all(): array

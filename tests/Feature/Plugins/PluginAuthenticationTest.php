@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 use Cachet\Plugin\Auth\IdentityLink;
 use Cachet\Plugin\Capability;
+use Cachet\Plugin\HasSettings;
+use Cachet\Plugin\UI\Field;
+use Cachet\Plugin\UI\Form;
 use Cachet\Plugins\Auth\Challenge;
+use Cachet\Plugins\PluginException;
 use Cachet\Plugins\PluginManager;
+use Cachet\Plugins\PluginRegistry;
 use Cachet\Tests\Fixtures\SignInPlugin;
 use Dom\HTMLDocument;
 use Filament\Facades\Filament;
@@ -13,6 +18,22 @@ use Illuminate\Contracts\Auth\UserProvider;
 use Workbench\App\User;
 
 use function Pest\Livewire\livewire;
+
+final class StaffSettings implements HasSettings
+{
+    public function id(): string
+    {
+        return 'staff';
+    }
+
+    public function settings(): Form
+    {
+        return new Form('directory', 'save', 'Save', [
+            Field::secret('bind', 'Bind password'),
+            Field::text('directory', 'Directory'),
+        ], defaults: ['directory' => config('staff.directory', 'primary')]);
+    }
+}
 
 beforeEach(function () {
     Filament::setCurrentPanel(Filament::getPanel('cachet'));
@@ -42,6 +63,68 @@ it('keeps local login and only shows enabled methods with escaped labels', funct
             ->and($form->querySelector('button[type="submit"]'))->not->toBeNull();
     }
     expect($html->querySelector('form[action="'.$this->directory.'"] input[name="password"]'))->not->toBeNull();
+});
+
+it('protects active sign-in settings and revokes only the old sign-in context', function (bool $pending) {
+    config(['cachet.plugins.staff.settings' => StaffSettings::class, 'cachet.plugins.staff.operations' => true]);
+    $settings = app(PluginRegistry::class)->config('staff');
+    $settings->set('bind', 'initial');
+    $manager = app(PluginManager::class);
+    $manager->enable('staff', 'cli');
+    $operations = $manager->activationId('staff', Capability::Operations);
+    $settings->set('bind', 'initial');
+    expect(fn () => $settings->set('bind', 'changed'))->toThrow(PluginException::class, 'settings_recovery')
+        ->and($settings->get('bind'))->toBe('initial');
+    $this->assertDatabaseCount('plugin_events', 2);
+
+    $admin = User::factory()->create(['is_admin' => true]);
+    livewire(Filament::getPanel('cachet')->getLoginRouteAction())->fillForm(['email' => $admin->email, 'password' => 'password'])
+        ->call('authenticate')->assertRedirect();
+    Filament::auth()->logout();
+    if ($pending) {
+        $this->post(route('filament.cachet.auth.plugins.start', ['staff', 'office']))->assertRedirect();
+    } else {
+        $this->post($this->directory, $this->credentials)->assertRedirect();
+        $this->assertAuthenticatedAs($this->user);
+    }
+
+    $settings->set('bind', 'changed');
+    expect($settings->get('bind'))->toBe('changed')
+        ->and($manager->activationId('staff', Capability::Operations))->toBe($operations);
+    if ($pending) {
+        $this->get(route('filament.cachet.auth.plugins.callback', ['staff', 'office', 'code' => 'linked']))->assertForbidden();
+    } else {
+        $this->get(Filament::getUrl())->assertRedirect(Filament::getLoginUrl());
+    }
+    $this->assertGuest();
+})->with([true, false]);
+
+it('invalidates an existing sign-in only when a changed default takes effect', function () {
+    config(['cachet.plugins.staff.settings' => StaffSettings::class]);
+    $manager = app(PluginManager::class);
+    $manager->enable('staff', 'cli');
+    $this->post($this->directory, $this->credentials)->assertRedirect();
+    $this->assertAuthenticatedAs($this->user);
+
+    config(['staff.directory' => 'secondary']);
+    $this->get(Filament::getUrl())->assertRedirect(Filament::getLoginUrl());
+    $this->assertGuest();
+
+    config(['cachet.plugin_overrides.staff.directory' => 'fixed']);
+    $activation = $manager->activationId('staff', Capability::Authentication);
+    config(['staff.directory' => 'primary']);
+    expect($manager->activationId('staff', Capability::Authentication))->toBe($activation);
+});
+
+it('invalidates an existing sign-in when the host rotates an override', function () {
+    config(['cachet.plugins.staff.settings' => StaffSettings::class, 'cachet.plugin_overrides.staff.bind' => 'first']);
+    app(PluginManager::class)->enable('staff', 'cli');
+    $this->post($this->directory, $this->credentials)->assertRedirect();
+    $this->assertAuthenticatedAs($this->user);
+
+    config(['cachet.plugin_overrides.staff.bind' => 'second']);
+    $this->get(Filament::getUrl())->assertRedirect(Filament::getLoginUrl());
+    $this->assertGuest();
 });
 
 it('leaves a local login independent of plugin withdrawal', function () {

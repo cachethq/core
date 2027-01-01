@@ -35,7 +35,28 @@ final class PluginManager implements PluginState
         try {
             $config = $this->registry->all()[$id] ?? [];
 
-            return isset($config[$capability->value]) ? $this->activation($id, $config) : null;
+            $row = isset($config[$capability->value]) ? $this->activation($id, $config) : null;
+            if (! $row) {
+                return null;
+            }
+
+            // An override can disappear between deployments without changing registration.
+            if ($row->managed) {
+                $settings = $this->validate($id, $config);
+            } else {
+                $settings = $this->registry->config($id);
+                $settings?->ensureReady();
+            }
+
+            if ($capability !== Capability::Authentication) {
+                return $row->activation;
+            }
+
+            // Include effective defaults and host secrets, independent of field order.
+            $values = (config('cachet.plugin_overrides', [])[$id] ?? []) + ($settings?->all() ?? []);
+            ksort($values);
+
+            return hash_hmac('sha256', json_encode([$row->activation, $row->config_revision, $values], JSON_THROW_ON_ERROR), config('app.key'));
         } catch (Throwable $error) {
             throw new PluginStateUnavailable(previous: $error);
         }
@@ -60,7 +81,7 @@ final class PluginManager implements PluginState
         return $plugins;
     }
 
-    /** @return array<string, array{enabled: bool, managed: bool, capabilities: list<string>, blocker: ?string}> */
+    /** @return array<string, array{enabled: bool, managed: bool, configurable: bool, capabilities: list<string>, blocker: ?string}> */
     public function listing(): array
     {
         $plugins = [];
@@ -69,12 +90,13 @@ final class PluginManager implements PluginState
             $config = is_array($config) ? $config : [];
             $capabilities = array_values(array_intersect(array_column(Capability::cases(), 'value'), array_keys($config)));
             $enabled = false;
+            $configurable = false;
             $blocker = null;
             try {
+                // A broken definition must not prevent disabling an optional plugin.
                 $enabled = $this->activation($id, $config) !== null;
-                if (! $managed || ! $enabled) {
-                    $this->validate($id, $config);
-                }
+                $configurable = $this->registry->config($id) !== null;
+                $this->validate($id, $config);
             } catch (PluginException $error) {
                 $blocker = $error->getMessage();
             } catch (Throwable $error) {
@@ -82,7 +104,8 @@ final class PluginManager implements PluginState
                 $blocker = 'unavailable';
             }
 
-            $plugins[$id] = compact('enabled', 'managed', 'capabilities', 'blocker');
+            $enabled = $enabled && (! $managed || $blocker === null);
+            $plugins[$id] = compact('enabled', 'managed', 'configurable', 'capabilities', 'blocker');
         }
 
         return $plugins;
@@ -102,7 +125,7 @@ final class PluginManager implements PluginState
     public function sync(): void
     {
         $this->write(function (): void {
-            $ids = DB::table('cachet_plugins')->whereNotNull('activation')->pluck('plugin')->all();
+            $ids = DB::table('plugins')->whereNotNull('activation')->pluck('plugin')->all();
             foreach (array_keys($this->registry->all()) as $id) {
                 if ($this->registry->generation($id) !== null) {
                     $ids[] = $id;
@@ -144,8 +167,8 @@ final class PluginManager implements PluginState
         }
 
         // Serialize the first activation too, even when no state row exists yet.
-        DB::table('cachet_plugins')->insertOrIgnore(['plugin' => $id]);
-        $query = DB::table('cachet_plugins')->where('plugin', $id);
+        DB::table('plugins')->insertOrIgnore(['plugin' => $id]);
+        $query = DB::table('plugins')->where('plugin', $id);
         $row = $query->lockForUpdate()->first();
         if ($row->plugin !== $id) {
             throw new PluginException('invalid');
@@ -160,6 +183,7 @@ final class PluginManager implements PluginState
         }
         $enable ??= $managed;
         if ($enable) {
+            app(PluginSettingsCache::class)->remember($id, $row);
             $this->validate($id, $config);
         }
 
@@ -180,23 +204,21 @@ final class PluginManager implements PluginState
         $this->record($id, $actor, $enable);
     }
 
-    private function activation(string $id, array $config): ?string
+    private function activation(string $id, array $config): ?object
     {
         // A stale worker must never write its own view of configuration back to shared storage.
-        $row = DB::table('cachet_plugins')->useWritePdo()->where('plugin', $id)->first();
-        if ($row?->activation === null || $row->plugin !== $id || $row->registration !== $this->fingerprint($id, $config)) {
+        $row = DB::table('plugins')->useWritePdo()->where('plugin', $id)->first();
+        app(PluginSettingsCache::class)->remember($id, $row);
+        if ($row?->activation === null || $row->registration !== $this->fingerprint($id, $config)) {
             return null;
         }
-        if ($row->managed) {
-            $this->validate($id, $config);
-        }
 
-        return $row->activation;
+        return $row;
     }
 
     private function record(string $id, string $actor, bool $enabled): void
     {
-        DB::table('cachet_plugin_events')->insert([
+        DB::table('plugin_events')->insert([
             'plugin' => $id, 'actor' => $actor, 'enabled' => $enabled, 'created_at' => now(),
         ]);
         app()->forgetInstance(PluginViews::class);
@@ -204,13 +226,18 @@ final class PluginManager implements PluginState
 
     private function fingerprint(string $id, array $config): string
     {
+        unset($config['settings']);
         ksort($config);
 
         return hash('sha256', json_encode([$this->registry->generation($id), $config], JSON_THROW_ON_ERROR));
     }
 
-    private function validate(string $id, array $config): void
+    private function validate(string $id, array $config): ?PluginConfiguration
     {
+        $settings = $this->registry->config($id);
+        $settings?->ensureReady();
+        unset($config['settings']);
+
         try {
             if (array_key_exists('check', $config)) {
                 if (! is_string($config['check']) || app($config['check'])() !== true) {
@@ -228,6 +255,8 @@ final class PluginManager implements PluginState
                 }
                 $this->resolve($id, $capability, $value);
             }
+
+            return $settings;
         } catch (Throwable $error) {
             report($error);
             throw new PluginException('invalid');

@@ -24,17 +24,29 @@
                             {{ __('cachet::plugins.' . $plugin['blocker']) }}
                         </p>
                     @endif
+
+                    @if (isset($this->settingsErrors[$id]))
+                        <p role="alert" class="text-amber-700 dark:text-amber-400">
+                            {{ __('cachet::plugins.' . $this->settingsErrors[$id]) }}
+                        </p>
+                    @endif
                 </div>
 
-                @if ($plugin['managed'])
-                    <x-filament::badge color="gray">
-                        {{ __('cachet::plugins.managed') }}
-                    </x-filament::badge>
-                @elseif ($plugin['enabled'])
-                    {{ ($this->disableAction)(['id' => (string) $id]) }}
-                @elseif (! $plugin['blocker'])
-                    {{ ($this->enableAction)(['id' => (string) $id]) }}
-                @endif
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($plugin['configurable'])
+                        {{ ($this->configureAction)(['id' => (string) $id]) }}
+                    @endif
+
+                    @if ($plugin['managed'])
+                        <x-filament::badge color="gray">
+                            {{ __('cachet::plugins.managed') }}
+                        </x-filament::badge>
+                    @elseif ($plugin['enabled'])
+                        {{ ($this->disableAction)(['id' => (string) $id]) }}
+                    @elseif (! $plugin['blocker'])
+                        {{ ($this->enableAction)(['id' => (string) $id]) }}
+                    @endif
+                </div>
             </div>
         </x-filament::section>
     @empty
