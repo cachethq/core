@@ -37,7 +37,7 @@ class MetricPointDeleted
 
     public function getWebhookPayload(): array
     {
-        return $this->metric->toArray();
+        return $this->metric->attributesToArray();
     }
 
     public function getWebhookEventName(): WebhookEventEnum

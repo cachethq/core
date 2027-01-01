@@ -61,7 +61,7 @@ class Metrics extends Component
         $metrics->each(function ($metric) {
             $metric->metricPoints->transform(fn ($point) => [
                 'x' => $point->created_at->utc(),
-                'y' => $point->value,
+                'y' => $point->sum_value === null ? $point->value : $point->calculated_value,
             ]);
         });
 

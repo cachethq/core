@@ -87,7 +87,7 @@ class Metric extends Model
      */
     public function metricPoints(): HasMany
     {
-        return $this->hasMany(MetricPoint::class);
+        return $this->hasMany(MetricPoint::class)->chaperone();
     }
 
     /**

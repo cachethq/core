@@ -8,10 +8,11 @@ use Cachet\Models\MetricPoint;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class MetricPointCreated
+class MetricPointCreated implements ShouldDispatchAfterCommit
 {
     use Dispatchable, InteractsWithSockets, SendsWebhook, SerializesModels;
 
@@ -37,7 +38,7 @@ class MetricPointCreated
 
     public function getWebhookPayload(): array
     {
-        return $this->metric->toArray();
+        return $this->metric->attributesToArray();
     }
 
     public function getWebhookEventName(): WebhookEventEnum

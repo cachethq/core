@@ -3,6 +3,7 @@
 namespace Cachet\Models;
 
 use Cachet\Database\Factories\MetricPointFactory;
+use Cachet\Enums\MetricTypeEnum;
 use Cachet\Events\Metrics\MetricPointCreated;
 use Cachet\Events\Metrics\MetricPointDeleted;
 use DateTime;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $metric_id
  * @property float $value
+ * @property ?float $sum_value
  * @property ?Carbon $created_at
  * @property ?Carbon $updated_at
  * @property int $counter
@@ -33,7 +35,11 @@ class MetricPoint extends Model
     /** @var array<string, string> */
     protected $casts = [
         'value' => 'float',
+        'sum_value' => 'float',
     ];
+
+    /** @var list<string> */
+    protected $hidden = ['sum_value'];
 
     /** @var array<string, class-string> */
     protected $dispatchesEvents = [
@@ -44,6 +50,7 @@ class MetricPoint extends Model
     /** @var list<string> */
     protected $fillable = [
         'value',
+        'sum_value',
         'counter',
         'created_at',
     ];
@@ -51,7 +58,16 @@ class MetricPoint extends Model
     public function calculatedValue(): Attribute
     {
         return Attribute::make(
-            get: fn () => $this->value * $this->counter
+            get: function (): float {
+                // Preserve the historical API result even for averages. Only the first reading survived.
+                if ($this->sum_value === null) {
+                    return $this->value * $this->counter;
+                }
+
+                return $this->counter > 1 && $this->metric->calc_type === MetricTypeEnum::average
+                    ? $this->sum_value / $this->counter
+                    : $this->sum_value;
+            }
         );
     }
 
