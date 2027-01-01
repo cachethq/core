@@ -3,6 +3,7 @@
 @source not '../../../public/build';
 
 @source '../../../resources/views/filament';
+@source '../../../resources/views/components/dashboard';
 
 /*
  * Cachet dashboard theme

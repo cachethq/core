@@ -2,6 +2,7 @@
 
 namespace Cachet\View;
 
+use Cachet\Plugins\PluginViews;
 use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
@@ -37,6 +38,12 @@ class ViewManager
 
         $scopes = Arr::wrap($scopes);
 
+        // Keep plugin callbacks request-scoped even when the host reuses the view manager.
+        $callbacks = $this->renderHooks[$name] ?? [];
+        foreach (app(PluginViews::class)->hooks[$name] ?? [] as $scope => $hooks) {
+            $callbacks[$scope] = [...($callbacks[$scope] ?? []), ...$hooks];
+        }
+
         $renderHook = function (callable $hook) use (&$renderedHooks, $scopes): ?string {
             $hookId = spl_object_id($hook);
 
@@ -51,7 +58,7 @@ class ViewManager
 
         $hooks = array_map(
             $renderHook,
-            $this->renderHooks[$name][''] ?? [],
+            $callbacks[''] ?? [],
         );
 
         foreach ($scopes as $scopeName) {
@@ -59,7 +66,7 @@ class ViewManager
                 ...$hooks,
                 ...array_map(
                     $renderHook,
-                    $this->renderHooks[$name][$scopeName] ?? [],
+                    $callbacks[$scopeName] ?? [],
                 ),
             ];
         }

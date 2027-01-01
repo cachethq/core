@@ -23,6 +23,9 @@ return [
     */
     'enabled' => env('CACHET_ENABLED', true),
 
+    // Allowed capabilities by plugin ID. Activate separately in Settings → Plugins.
+    'plugins' => [],
+
     /*
      |--------------------------------------------------------------------------
      | Cachet Path
