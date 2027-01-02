@@ -6,6 +6,9 @@ use Cachet\Filament\MultiFactor\AppAuthentication;
 use Cachet\Filament\Pages\EditProfile;
 use Cachet\Http\Middleware\AuthenticateSession;
 use Cachet\Http\Middleware\SetAppLocale;
+use Cachet\Plugins\Auth\LocalLogin;
+use Cachet\Plugins\PluginAuthentication;
+use Cachet\Plugins\PluginDashboard;
 use Cachet\Settings\AppSettings;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Forms\Components\Toggle;
@@ -33,14 +36,14 @@ class CachetDashboardServiceProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        $panel
             ->id('cachet')
             ->font(
                 'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
                 provider: LocalFontProvider::class,
             )
             ->default()
-            ->login()
+            ->login(LocalLogin::class)
             ->passwordReset()
             ->multiFactorAuthentication([
                 AppAuthentication::make()->recoverable(),
@@ -125,5 +128,10 @@ class CachetDashboardServiceProvider extends PanelProvider
                     return $timezone === '-' ? null : $timezone;
                 });
             });
+
+        PluginAuthentication::configure($panel);
+        PluginDashboard::configure($panel);
+
+        return $panel;
     }
 }

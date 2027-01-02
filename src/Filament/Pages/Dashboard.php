@@ -9,11 +9,19 @@ use Cachet\Filament\Widgets\Overview;
 use Cachet\Filament\Widgets\Support;
 use Cachet\Filament\Widgets\SystemHealth;
 use Cachet\Filament\Widgets\UpcomingMaintenance;
+use Cachet\Plugins\PluginDashboard;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Widgets\Widget;
 
 class Dashboard extends \Filament\Pages\Dashboard
 {
     protected static string|\BackedEnum|null $navigationIcon = 'cachet-dashboard';
+
+    #[Unexposed]
+    public static function getNavigationItems(): array
+    {
+        return [...parent::getNavigationItems(), ...app(PluginDashboard::class)->navigationItems()];
+    }
 
     /**
      * @return array<class-string<Widget>>

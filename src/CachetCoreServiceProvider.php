@@ -6,11 +6,15 @@ use BladeUI\Icons\Factory;
 use Cachet\Badger\BadgerServiceProvider;
 use Cachet\Commands\AssetsCommand;
 use Cachet\Commands\CheckComponentsCommand;
+use Cachet\Commands\DisablePluginCommand;
+use Cachet\Commands\EnablePluginCommand;
+use Cachet\Commands\ListPluginsCommand;
 use Cachet\Commands\MakeUserCommand;
 use Cachet\Commands\NotifyCompletedSchedulesCommand;
 use Cachet\Commands\NotifyLongRunningIncidentsCommand;
 use Cachet\Commands\PublishScheduledCommand;
 use Cachet\Commands\SendBeaconCommand;
+use Cachet\Commands\SyncPluginsCommand;
 use Cachet\Commands\VersionCommand;
 use Cachet\Database\Seeders\DatabaseSeeder;
 use Cachet\Database\Seeders\DemoMetricSeeder;
@@ -25,6 +29,11 @@ use Cachet\Models\Incident;
 use Cachet\Models\Schedule;
 use Cachet\Models\Subscriber;
 use Cachet\Models\WebhookAttempt;
+use Cachet\Plugin\PluginState;
+use Cachet\Plugins\PluginManager;
+use Cachet\Plugins\PluginRegistry;
+use Cachet\Plugins\PluginSettingsCache;
+use Cachet\Plugins\PluginViews;
 use Cachet\Policies\SubscriberPolicy;
 use Cachet\Policies\UserResourcePolicy;
 use Cachet\Settings\AppSettings;
@@ -44,6 +53,7 @@ use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentColor;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -72,6 +82,10 @@ class CachetCoreServiceProvider extends ServiceProvider
 
         $this->app->singleton(Cachet::class);
         $this->app->singleton(ViewManager::class);
+        $this->app->bind(PluginState::class, PluginManager::class);
+        $this->app->singleton(PluginRegistry::class);
+        $this->app->scoped(PluginSettingsCache::class);
+        $this->app->scoped(PluginViews::class);
         $this->app->scoped(Status::class);
 
         // The banner and favicon share the viewer's status, independently of the public SVG badge.
@@ -148,6 +162,9 @@ class CachetCoreServiceProvider extends ServiceProvider
             'Cachet\Events\Schedules\*',
         ], SendWebhookListener::class);
         Event::listen([WebhookCallSucceededEvent::class, WebhookCallFailedEvent::class], WebhookCallEventListener::class);
+        Event::listen(TransactionRolledBack::class, static function (): void {
+            app()->forgetInstance(PluginSettingsCache::class);
+        });
 
         FilamentColor::register([
             'cachet' => Color::generateV3Palette('rgb(4, 193, 71)'),
@@ -323,6 +340,10 @@ class CachetCoreServiceProvider extends ServiceProvider
             $this->commands([
                 AssetsCommand::class,
                 CheckComponentsCommand::class,
+                DisablePluginCommand::class,
+                EnablePluginCommand::class,
+                ListPluginsCommand::class,
+                SyncPluginsCommand::class,
                 MakeUserCommand::class,
                 NotifyCompletedSchedulesCommand::class,
                 NotifyLongRunningIncidentsCommand::class,

@@ -26,6 +26,14 @@ jobs:
           extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
           coverage: none
 
+      - name: Resolve Core from a fresh Laravel application without custom plugin repositories
+        run: |
+          consumer=$(mktemp -d)
+          composer init -d "$consumer" --no-interaction --name=cachet/consumer-test \
+            --require='laravel/framework:^13.0' --require='cachethq/core:@dev' --require='timacdonald/json-api:@beta'
+          composer config -d "$consumer" repositories.core path "$GITHUB_WORKSPACE"
+          composer update -d "$consumer" --no-interaction --no-plugins --no-scripts --dry-run
+
       - name: Install PHP dependencies
         run: |
           composer require "laravel/framework:13.x" --no-interaction --no-update

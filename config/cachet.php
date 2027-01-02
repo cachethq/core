@@ -23,6 +23,12 @@ return [
     */
     'enabled' => env('CACHET_ENABLED', true),
 
+    // Allowed capabilities by plugin ID. Activate separately in Settings → Plugins.
+    'plugins' => [],
+
+    // Host-provided values keyed by plugin ID. Administrators cannot edit these.
+    'plugin_overrides' => [],
+
     /*
      |--------------------------------------------------------------------------
      | Cachet Path
