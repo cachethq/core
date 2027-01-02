@@ -226,7 +226,7 @@ class ManagePlugins extends Page
     {
         return match (true) {
             $type === 'select' && is_int($value) => (string) $value,
-            is_float($value) && (float) (int) $value === $value => (int) $value,
+            is_float($value) && $value >= PHP_INT_MIN && $value < PHP_INT_MAX && floor($value) === $value => (int) $value,
             default => $value,
         };
     }

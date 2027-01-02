@@ -115,7 +115,8 @@ final readonly class PluginConfiguration implements PluginConfig
                 $secret = $this->fields[$key]->type === 'secret';
                 $current = $secret ? ($secrets[$key] ?? null) : ($config[$key] ?? null);
                 // JSON reads whole-number floats back as integers.
-                if ($this->fields[$key]->type === 'number' && is_float($value) && (float) (int) $value === $value) {
+                if ($this->fields[$key]->type === 'number' && is_float($value)
+                    && $value >= PHP_INT_MIN && $value < PHP_INT_MAX && floor($value) === $value) {
                     $value = (int) $value;
                 }
                 if ($current === $value) {
